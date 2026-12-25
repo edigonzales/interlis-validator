@@ -36,6 +36,9 @@ jobs:
       - name: Test SDK, functions, CLI and installed application
         shell: bash
         run: ./gradlew --refresh-dependencies check packageTest
+      - name: Release Gradle cache locks before Windows archives the cache
+        if: runner.os == 'Windows'
+        run: .\gradlew.bat --stop
       - name: Check the Java 25 distribution
         if: runner.os == 'Linux'
         run: |
