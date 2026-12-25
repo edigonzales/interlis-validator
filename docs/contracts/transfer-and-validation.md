@@ -456,7 +456,7 @@ Der Standardreader verlangt weiterhin auflösbare Namen. Der Host aktiviert
 Primärwahl oder Referenzeingaben. Eine tatsächlich benötigte fehlende Wurzel erfordert
 `--ref-model`. Es gibt keine Neukompilation während der Sitzung.
 
-Nach der Headerprüfung durchläuft der Reader jeden Primärtransfer einmal.
+Im gemeinsamen Modus durchläuft der Reader jeden Primärtransfer nach der Headerprüfung einmal.
 Nur ausgewählte `StartBasket`-Ereignisse liefern Topics, einschliesslich
 zusätzlicher Topics und leerer Baskets. Die erste Beobachtung bestimmt
 die Reihenfolge. Der Host vereinigt die aktiven Treffer aus allen Mappings
@@ -464,13 +464,36 @@ und entfernt identische reale Dateipfade. Primärdateien haben Vorrang.
 Referenzdateien gelangen als `InputRole.REFERENCE` vor `finish` in dieselbe
 Sitzung und lösen keine weitere Auswahl aus.
 
-Bei konfiguriertem Mapping und keinem aktiven Treffer bricht der Host vor
-`finish` mit Code 5 ab. Frühere lokale Diagnosen und Zähler bleiben intern.
+Im gemeinsamen Modus gilt bei konfiguriertem Mapping ohne aktiven Treffer ein Abbruch vor
+`finish` mit Code 5. Frühere lokale Diagnosen und Zähler bleiben intern.
 Die CLI verwirft vorläufige Logdateien und meldet den fehlenden Treffer.
 Der synchrone SDK-Empfänger bleibt ein Ausgabekanal für vorläufige Ereignisse.
 Ein Host mit Mapping veröffentlicht dessen Befunde erst nach erfolgreicher
 Auswahl. Bei mindestens einem Treffer gelten die normalen Abschlussregeln
 einschliesslich des Vorrangs nachgewiesener Fehler.
+
+### Isolierte Modellprüfung und HTTPS
+
+Die zusätzliche Überladung von `DatasetValidationSession.readInput` nimmt
+ein Prädikat für `StartBasket` entgegen. Es läuft einmal je Basket nach dem
+Reader-Beobachter. Ausgeschlossene Ereignisse erreichen weder lokale Prüfungen
+noch Speicher und Indizes. Die Protokollprüfung im Reader bleibt aktiv.
+Die bisherige Signatur nimmt alle Baskets an. Die Erweiterung ist additiv
+und ändert die Versionsanforderungen der Plugin-Schnittstelle nicht.
+
+Im [getrennten Modus](../usage/validator.md#basket-regeln) teilen die Sitzungen
+Schema und Transferplan. Pro Modell liest der Host den Transfer erneut und
+schliesst den Speicher vor der nächsten Sitzung. Die Pflichtprüfung bezieht
+sich auf die gesamte Primärlieferung. Die Referenzauswahl erfolgt pro Sitzung.
+Bei fehlendem Treffer oder Abbruch bleiben vorherige Ergebnisse vorläufig.
+Die CLI veröffentlicht einen gemeinsamen Abschluss mit `completed=false`.
+
+`ReferenceResources` hält den Ursprung von Katalogen und Dateien für genau
+eine Auflösung. Die bisherigen lokalen Einstiege erlauben keine Downloads.
+Für HTTPS übergibt der Host dieselbe Instanz an `ConfigurationResolver` und
+`ReferenceDataMapping.Reader.read`. `ResourceResolver` publiziert eine Kopie
+erst nach vollständigem Empfang und Prüfung des Kandidaten. Die fachliche
+Prüfung des Mappings und der Transferdaten erfolgt mit dem jeweiligen Schema.
 
 ## Datensatzvalidierung
 

@@ -16,8 +16,15 @@ public final class ConfigurationResolver {
             "refdata", "refmapping", "refModels");
     private final Path cwd;
     private final DatasetIndex index;
+    private final ReferenceResources resources;
 
     public ConfigurationResolver(Path cwd, DatasetIndex index) {
+        this(cwd, index, new ReferenceResources());
+    }
+
+    /** Uses the same retrieval policy and origins for includes, mapping and data. */
+    public ConfigurationResolver(Path cwd, DatasetIndex index, ReferenceResources resources) {
+        this.resources = Objects.requireNonNull(resources);
         this.cwd = cwd.toAbsolutePath().normalize();
         this.index = Objects.requireNonNull(index);
     }
@@ -36,7 +43,7 @@ public final class ConfigurationResolver {
                 run.apply(new Assignment(key, path(key) ? LocalSources.relativeTo(cwd, value) : value, "CLI", 0));
             }
         }
-        return new EffectiveValidationConfiguration(run.settings, run.history, run.visited, index);
+        return new EffectiveValidationConfiguration(run.settings, run.history, run.visited, index, resources);
     }
 
     private static boolean path(String key) {
@@ -58,14 +65,14 @@ public final class ConfigurationResolver {
 
         void visit(String source) throws IOException {
             token.throwIfCancellationRequested();
-            var file = LocalSources.resolve(index, source, DatasetIndex.Format.INI).getFirst();
+            var file = resources.resolve(index, source, DatasetIndex.Format.INI).getFirst();
             if (active.contains(file)) throw new IllegalArgumentException("Configuration cycle " + active + " -> " + file);
             if (!visited.add(file)) return;
             long size = Files.size(file);
             if (active.size() >= 32 || visited.size() > 256 || size > 1_048_576 || (bytes += size) > 8_388_608)
                 throw new IOException("Configuration size or nesting limit at " + file);
             active.add(file);
-            var assignments = parse(file, token);
+            var assignments = parse(file, token, resources);
             for (var key : List.of("baseConfig", "config")) {
                 for (var item : assignments.reversed()) {
                     if (!item.key().equals(key)) continue;
@@ -100,7 +107,8 @@ public final class ConfigurationResolver {
             if (value.isBlank()) throw item.error("Empty value");
             if (key.equals("language") && !value.matches("[a-z]{2,3}")) throw item.error("Expected language code");
             if (key.equals("scope") && value.codePointCount(0, value.length()) > 250) throw item.error("Scope exceeds 250 characters");
-            if (key.equals("allObjectsAccessible") && !value.equals("true")
+            if (key.equals("separateModels") && !Set.of("true", "false").contains(value)
+                    || key.equals("allObjectsAccessible") && !value.equals("true")
                     || key.equals("validation") && !value.equals("on"))
                 throw item.error("Unsupported value " + value);
             if (list(key)) {
@@ -111,7 +119,7 @@ public final class ConfigurationResolver {
         }
     }
 
-    private static List<Assignment> parse(Path file, CancellationToken token) throws IOException {
+    static List<Assignment> parse(Path file, CancellationToken token, ReferenceResources resources) throws IOException {
         var result = new ArrayList<Assignment>();
         var seen = new HashSet<String>();
         String section = "";
@@ -146,7 +154,7 @@ public final class ConfigurationResolver {
                 String item = items.length == 1 ? part : part.strip();
                 if (item.isBlank()) throw new IllegalArgumentException(origin + "Empty " + rawKey);
                 if (path(key) && !item.equals("NULL")) {
-                    try { item = LocalSources.relativeTo(file.getParent(), item); }
+                    try { item = resources.relativeTo(file, item); }
                     catch (IllegalArgumentException invalid) {
                         throw new IllegalArgumentException(origin + rawKey + " " + invalid.getMessage());
                     }
@@ -170,6 +178,11 @@ public final class ConfigurationResolver {
     }
 
     private static String key(String section, String name) {
+        if (section.equals("PARAMETER") || section.equals("ch.ehi.ilivalidator")) {
+            if (name.equals("skipBaskets") && section.equals("ch.ehi.ilivalidator")) return "skippedBaskets";
+            if (Set.of("mandatoryBaskets", "optionalBaskets", "bannedBaskets", "skippedBaskets").contains(name))
+                return name;
+        }
         return switch (section) {
             case "CONFIGURATION" -> switch (name) {
                 case "baseConfig" -> name;
@@ -179,7 +192,7 @@ public final class ConfigurationResolver {
             };
             case "ch.ehi.ilivalidator" -> Set.of("config", "models", "refmapping", "allObjectsAccessible").contains(name) ? name : null;
             case "PARAMETER" -> Set.of("additionalModels", "validation").contains(name) ? name : null;
-            case "interlis.validator" -> Set.of("language", "scope", "refModels", "refdata", "refmapping").contains(name) ? name : null;
+            case "interlis.validator" -> Set.of("language", "scope", "scopeParameter", "separateModels", "refModels", "refdata", "refmapping").contains(name) ? name : null;
             default -> {
                 if (section.startsWith(DATA)) {
                     var id = section.substring(DATA.length());

@@ -49,6 +49,38 @@ class ResourceResolverTest {
         }
     }
 
+    @Test void truncatedResponseAndCancellationPreserveTheLastCompleteFile() throws Exception {
+        var first = new ResourceResolver(cache, NOW);
+        var old = first.refresh("reference", "data", TTL, true, null, TOKEN,
+                file -> Files.writeString(file, "old")).orElseThrow();
+        var expired = new ResourceResolver(cache, Clock.offset(NOW, TTL.plusSeconds(1)));
+        try (var server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            server.setSoTimeout(5000);
+            var uri = URI.create("http://127.0.0.1:" + server.getLocalPort() + "/data");
+            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                var response = pool.submit(() -> {
+                    try (var socket = server.accept()) {
+                        socket.setSoTimeout(5000);
+                        var reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                        while (!reader.readLine().isEmpty()) { }
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nbad".getBytes());
+                    }
+                    return true;
+                });
+                assertThrows(IOException.class, () -> expired.resolve(uri, "reference", TTL, true, 10, TOKEN,
+                        candidate -> fail("incomplete download")));
+                assertTrue(response.get());
+            }
+        }
+        assertEquals("old", Files.readString(old));
+        assertThrows(OperationCancelledException.class, () -> expired.refresh("reference", "data", TTL, true,
+                null, TOKEN, file -> {
+                    Files.writeString(file, "unfinished");
+                    CancellationToken.requested(CancellationReason.USER_REQUESTED).throwIfCancellationRequested();
+                }));
+        assertEquals("old", Files.readString(old));
+    }
+
     @Test void onlyPublishVerifiedHttpData() throws Exception {
         var resolver = new ResourceResolver(cache, NOW);
         try (var server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {

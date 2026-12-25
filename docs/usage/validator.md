@@ -109,7 +109,7 @@ mit `MISSING_RUNTIME_CONTEXT` offen. Das SDK verwendet `RuntimeBindings`.
 
 ## INI-Konfiguration
 
-`--config` wählt eine einzige UTF-8-Datei oder eine lokale `ilidata:`-Kennung.
+`--config` wählt eine einzige UTF-8-Datei oder eine `ilidata:`-Kennung oder eine HTTPS-Adresse.
 Regeln und Verweise dürfen gemeinsam in jeder Datei stehen. Für die
 [Beispielmodelle](../../examples/sdk/validation/functions) genügt diese Datei
 `checks.ini` im Beispielverzeichnis.
@@ -166,7 +166,7 @@ bedingte Aktivierung auf angegebene Primärmodelle. Globale und explizite
 | `[CONFIGURATION]` | `baseConfig`, `org.interlis2.validator.config`, `ch.interlis.referenceData` |
 | `[ch.ehi.ilivalidator]` | `config`, `models`, `refmapping`, `allObjectsAccessible=true` |
 | `["PARAMETER"]` | `additionalModels`, `validation="on"` |
-| `[interlis.validator]` | `scope`, `language`, `refModels`, `refdata`, `refmapping` |
+| `[interlis.validator]` | `scope`, `scopeParameter`, `separateModels`, `language`, `refModels`, `refdata`, `refmapping` |
 | `[interlis.validator.model.NAME]` | `additionalModels` |
 | Vollständiger Constraintname in eckigen Klammern | `message` und `message_Sprachcode` |
 
@@ -174,7 +174,7 @@ Die letzten beiden Modellformen und `[interlis.validator]` gehören zum
 Konfigurationsformat dieses Validators. Die unterstützten ilivalidator-Schlüssel
 sind eine Teilmenge. `allObjectsAccessible=true` bestätigt die Vorgabe
 `supplied-dataset`. Eine explizite CLI-Option `--partial` hat Vorrang.
-Unbekannte Optionen, `skipBaskets`, `degeneratedArcValidation=off`,
+Unbekannte Optionen, `degeneratedArcValidation=off`,
 Attributplatzhalter in INI-Meldungen sowie Abschalten oder Umstufen von
 Constraints führen zu Code 2. Eine INI kann keine Plugins laden.
 
@@ -202,14 +202,25 @@ interlis-validator --offline --repository ./models --data-repository ./data \
   --refmapping file:./mapping.xtf --ref-model ExtraCatalog input.xtf
 ```
 
-`--data-repository` erwartet ein lokales Verzeichnis mit `ilidata.xml`.
+`--data-repository` erwartet ein Verzeichnis mit `ilidata.xml`, lokal oder über HTTPS.
+Der Host lädt HTTPS-Ressourcen nur mit `--online-refdata`. Die Auswahl der
+Modellquellen bleibt unabhängig davon. `--offline-models` hält sie lokal.
+Der Cache unter `~/.interlis/reference-data` gilt zwölf Stunden für Kataloge,
+INI-Dateien, Mappings und XTF. Ohne frische Kopie und ohne Netzfreigabe
+meldet der Host Code 5. Ein fehlgeschlagener Download ergibt Code 3.
+Das Feld `resources` verzeichnet Ursprung, lokale Kopie und für
+Katalogressourcen die Kennung und Version. Relative Verweise aus gecachten
+INI-Dateien und Mappings beziehen sich auf den HTTPS-Ursprung. Absolute
+lokale Dateien sind darin unzulässig. `RefData.refdata` darf direkt eine
+HTTPS-Adresse enthalten. `DatasetIdx16.File.path` bleibt relativ zum Katalog.
+
 Der Katalog muss ein XTF-2.3-FULL-Transfer mit `DatasetIdx16` in der Version
 `2018-11-21` oder `2022-10-10` sein. Die Modellversion im Header wählt den
 Leseplan. Das Attribut `version` des Datensatzes steuert zusammen mit
 `precursorVersion` die Auswahl der Daten. Unbekannte Modellversionen und
 fehlerhafte Transferstrukturen ergeben einen Konfigurationsfehler.
 `--repository` bestimmt weiterhin die Modellquellen. `--config`, `--refmapping`
-und `--refdata` akzeptieren Dateipfade, lokale `file:`-URIs und
+und `--refdata` akzeptieren HTTPS-Adressen, Dateipfade, lokale `file:`-URIs und
 `ilidata:`-Kennungen aus den angegebenen Katalogen. `--data-repository`,
 `--refmapping`, `--ref-model` und `--refdata` sind wiederholbar.
 Pfade gelten relativ zur deklarierenden INI, zur Mapping-XTF, zum Katalog
@@ -233,6 +244,41 @@ führt zu Code 5 und `completed: false`, auch bei direkten Referenzen.
 Die Felder `primaryTopics`, `unmatchedTopics` und `mappedReferences`
 beschreiben die Auswahl. Weitere Regeln stehen im
 [Hostvertrag](../contracts/transfer-and-validation.md#lokale-referenzdatenauswahl).
+
+## Basket-Regeln
+
+```ini
+[ch.ehi.ilivalidator]
+models=Points
+mandatoryBaskets=Points.Survey
+bannedBaskets=ANY
+
+[interlis.validator]
+separateModels=true
+```
+
+`[PARAMETER]` und `[ch.ehi.ilivalidator]` akzeptieren `mandatoryBaskets`,
+`optionalBaskets`, `bannedBaskets` und `skippedBaskets`. In der MetaConfig ist
+auch `skipBaskets` zulässig. Die Listen enthalten qualifizierte Topicnamen,
+getrennt durch Semikola. `ANY` steht für alle Topics. Eine Zuweisung ersetzt
+die geerbte Liste, `NULL` löscht sie.
+
+1. Übersprungene Primärbaskets liefern weder Objekte noch Mapping-Treffer.
+   Die Transferstruktur wird weiterhin gelesen.
+2. Pflicht vor optional vor verboten. Eine optionale Liste konkreter Topics
+   ohne Verbote schliesst andere Topics aus, sofern `mandatoryBaskets` nicht
+   `ANY` enthält. Eine Pflichtliste allein erlaubt weitere Topics.
+3. Jedes konkret verlangte Topic muss vorkommen. Leere Baskets zählen.
+   Im gemeinsamen Modus zählen auch Referenzbaskets und werden auf Verbote geprüft.
+
+`--separate-models` oder `separateModels=true` verlangt explizite Modelle.
+Die Lieferung muss von jedem Modell mindestens einen Primärbasket enthalten.
+Nur die Primärlieferung unterliegt hier den Basket-Regeln. Jedes Modell erhält
+eine eigene Sitzung mit den passenden externen Referenzen. Ein weiteres
+geliefertes Modell ersetzt keine publizierte Quelle. Bedingte Zusatzmodelle
+gelten je Sitzung. Das JSON-Feld `modelResults` weist die Teilergebnisse aus.
+Bei Abbruch bleibt `completed` falsch. `scopeParameter` in der INI entspricht
+`--scope-parameter`, die CLI hat Vorrang.
 
 ## Prüfumfang und Speicher
 
@@ -450,7 +496,7 @@ im kompilierten Modellverbund stehen oder per `--ref-model` angegeben werden.
 Die Referenzobjekte tragen nicht zur Anzahl geprüfter Objekte bei.
 
 - `source` akzeptiert lokale Pfade relativ zur deklarierenden INI,
-  `file:`, eine lokale `ilidata:`-Kennung für eine Datei vom Typ `text/csv`
+  `file:`, eine `ilidata:`-Kennung oder eine HTTPS-Adresse für eine Datei vom Typ `text/csv`
   oder eine HTTP(S)-URL. Der Platzhalter `${today:dd-MM-yyyy}` im URL-Text
   verwendet den aktuellen Tag in Europe/Zurich.
 - Der Default ist UTF-8, Kopfzeile, Komma, doppelte Anführungszeichen und

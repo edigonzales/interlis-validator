@@ -32,7 +32,13 @@ final class ValidationOutput {
     final List<ValidationInput> inputs = new ArrayList<>();
     DatasetScope scope;
     String validationScope;
-    ReferenceDataResolver.Selection selection;
+    ReferenceResources resources;
+    final List<ReferenceDataResolver.Selection> selections = new ArrayList<>();
+    private final List<String> gaps = new ArrayList<>();
+    private final JsonArray views = new JsonArray();
+    private final JsonArray sessions = new JsonArray();
+    private long objects;
+    String currentModel;
     final List<String> unavailableSources = new java.util.ArrayList<>();
     Function<ValidationDiagnostic,String> messages = ValidationDiagnostic::message;
     String phase = "options";
@@ -158,21 +164,39 @@ final class ValidationOutput {
         return write(resultCode, result);
     }
 
-    int report(ValidationReport report, List<String> gaps, ValidationPlan plan) {
-        int code = report.detectedViolations() > 0 ? 1 : gaps.isEmpty() && unavailableSources.isEmpty() ? 0 : 5;
-        var result = base(code, "validation", true);
-        if (logs != null) logs.report(result, report, gaps);
-        var diagnostics = new JsonArray();
-        for (var diagnostic : report.examples()) {
-            if (json) diagnostics.add(jsonDiagnostic(diagnostic, graph, this.messages.apply(diagnostic)));
-            else err.println(textDiagnostic(diagnostic, graph, this.messages.apply(diagnostic)));
+    void findings(DatasetValidationSession.Findings next) {
+        if (provisional == null) {
+            provisional = next;
+            return;
         }
-        var unchecked = new JsonArray();
-        gaps.forEach(unchecked::add);
-        result.add("diagnostics", diagnostics);
-        result.add("unchecked", unchecked);
+        var examples = new ArrayList<>(provisional.examples());
+        examples.addAll(next.examples().stream().limit(maxDiagnostics - examples.size()).toList());
+        provisional = new DatasetValidationSession.Findings(provisional.detectedViolations() + next.detectedViolations(),
+                provisional.detectedDiagnostics() + next.detectedDiagnostics(), examples);
+    }
+
+    void completed(ValidationReport report, List<String> unchecked, ValidationPlan plan, int missing) {
+        objects += report.inspectedObjects();
+        for (var gap : unchecked) gaps.add(currentModel == null ? gap : currentModel + ": " + gap);
+        if (currentModel != null) {
+            var session = new JsonObject();
+            session.addProperty("model", currentModel);
+            session.addProperty("objects", report.inspectedObjects());
+            session.addProperty("violations", report.detectedViolations());
+            session.addProperty("diagnostics", report.detectedDiagnostics());
+            if (!selections.isEmpty()) session.add("mappedReferences", array(selections.getLast().files()));
+            session.add("unavailableSources", array(unavailableSources.subList(missing, unavailableSources.size())));
+            session.add("unchecked", array(unchecked));
+            session.addProperty("exitCode", report.detectedViolations() > 0 ? 1 :
+                    unchecked.isEmpty() && missing == unavailableSources.size() ? 0 : 5);
+            sessions.add(session);
+            String summary = currentModel + " violations=" + report.detectedViolations()
+                    + " unchecked=" + unchecked.size() + " exitCode=" + session.get("exitCode");
+            if (logs != null) logs.info(summary);
+            if (!json) err.println(summary);
+            currentModel = null;
+        }
         if (json) {
-            var views = new JsonArray();
             for (var count : report.coverage().constraints()) {
                 if (!(graph.symbol(count.objectType().symbol()).orElse(null) instanceof guru.interlis.model.ViewSymbol)) continue;
                 var entry = new JsonObject();
@@ -182,14 +206,30 @@ final class ValidationOutput {
                 entry.addProperty("occurrences", count.occurrences());
                 views.add(entry);
             }
-            if (!views.isEmpty()) result.add("viewConstraints", views);
         }
-        result.addProperty("objects", report.inspectedObjects());
+    }
+
+    int report() {
+        var report = provisional;
+        int code = report.detectedViolations() > 0 ? 1 : gaps.isEmpty() && unavailableSources.isEmpty() ? 0 : 5;
+        var result = base(code, "validation", true);
+        if (logs != null) logs.report(result, report.detectedViolations(), objects, gaps);
+        var diagnostics = new JsonArray();
+        for (var diagnostic : report.examples()) {
+            if (json) diagnostics.add(jsonDiagnostic(diagnostic, graph, this.messages.apply(diagnostic)));
+            else err.println(textDiagnostic(diagnostic, graph, this.messages.apply(diagnostic)));
+        }
+        var unchecked = new JsonArray();
+        gaps.forEach(unchecked::add);
+        result.add("diagnostics", diagnostics);
+        result.add("unchecked", unchecked);
+        if (!views.isEmpty()) result.add("viewConstraints", views);
+        result.addProperty("objects", objects);
         result.addProperty("violations", report.detectedViolations());
         result.addProperty("diagnosticsTruncated", report.detectedDiagnostics() > report.examples().size());
         if (!json) {
             gaps.forEach(gap -> err.println("Unchecked: " + gap));
-            err.println("Objects checked: " + report.inspectedObjects() + ", violations: " + report.detectedViolations()
+            err.println("Objects checked: " + objects + ", violations: " + report.detectedViolations()
                     + ", diagnostic examples: " + report.examples().size());
             String delivery = scope == DatasetScope.PARTIAL_DATASET ? "partial dataset" : "supplied dataset";
             switch (code) {
@@ -223,11 +263,26 @@ final class ValidationOutput {
             result.add("unavailableSources", array(unavailableSources));
             if (!json) err.println("No fresh offline copy for " + unavailableSources);
         }
-        if (selection != null) {
+        if (currentModel != null) result.addProperty("currentModel", currentModel);
+        if (!sessions.isEmpty()) result.add("modelResults", sessions);
+        if (!selections.isEmpty()) {
+            var selection = new ReferenceDataResolver.Selection(
+                    selections.stream().flatMap(s -> s.topics().stream()).distinct().toList(),
+                    selections.stream().flatMap(s -> s.unmatched().stream()).distinct().toList(),
+                    selections.stream().flatMap(s -> s.files().stream()).distinct().toList());
             result.add("primaryTopics", array(selection.topics()));
             result.add("unmatchedTopics", array(selection.unmatched()));
             result.add("mappedReferences", array(selection.files()));
             if (!json && !selection.unmatched().isEmpty()) err.println("No mapping for " + selection.unmatched());
+        }
+        if (resources != null && !resources.files().isEmpty()) {
+            var sourcesUsed = new JsonObject();
+            resources.files().forEach((key, path) -> {
+                sourcesUsed.addProperty(key, path.toString());
+                if (!json) err.println(key);
+                if (logs != null) { logs.protect(path); logs.info(key); }
+            });
+            result.add("resources", sourcesUsed);
         }
         result.addProperty("completed", completed);
         result.addProperty("phase", phase);

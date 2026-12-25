@@ -103,6 +103,7 @@ public final class ResourceResolver {
     public static void download(URI source, Path temp, long maxBytes, CancellationToken token) throws IOException {
         token.throwIfCancellationRequested();
         var connection = (HttpURLConnection) source.toURL().openConnection();
+        connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(30_000);
         connection.setReadTimeout(120_000);
         connection.setUseCaches(false);

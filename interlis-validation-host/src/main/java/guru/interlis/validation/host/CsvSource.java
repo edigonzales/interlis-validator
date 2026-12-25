@@ -68,12 +68,14 @@ public record CsvSource(String name, String source, Optional<String> topic, CsvR
                 origin = fields.get("source");
                 String source = origin.value();
                 if (remote(source)) {
+                    if (source.startsWith("http:") && config.resources().remote(Path.of(origin.source())))
+                        throw origin.error("Remote configuration requires HTTPS sources");
                     var uri = URI.create(source.replace(DATE, "01-01-2000"));
                     if (uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null)
                         throw origin.error("Invalid CSV URL");
                 } else {
                     if (source.startsWith("datasource:")) throw origin.error("Recursive source");
-                    source = LocalSources.relativeTo(Path.of(origin.source()).getParent(), source);
+                    source = config.resources().relativeTo(Path.of(origin.source()), source);
                 }
                 result.put(id, new CsvSource(id, source, Optional.ofNullable(fields.get("topic")).map(Assignment::value),
                         builder.build(), ttl));
@@ -100,15 +102,21 @@ public record CsvSource(String name, String source, Optional<String> topic, CsvR
     public Optional<ResourceResolver.Resource> resolve(DatasetIndex index, TransferPlan plan, Path cache,
                                                        Clock clock, boolean online, CancellationToken token) throws IOException {
         var resolver = new ResourceResolver(cache, clock);
-        if (!remote(source)) {
-            var path = source.startsWith("ilidata:") ? index.resolveSingleFile(source.substring(8), "text/csv")
-                    : Path.of(source).toRealPath();
-            if (!Files.isRegularFile(path)) throw new IOException("Expected one CSV file for " + name);
-            return Optional.of(new ResourceResolver.Resource(path.toUri(), path));
+        URI uri;
+        String key = source;
+        if (source.startsWith("ilidata:")) {
+            var selected = index.resource(source.substring(8), "text/csv");
+            uri = selected.uri();
+            key += " " + selected.id() + " " + selected.version() + " " + uri;
+        } else if (remote(source)) {
+            var date = LocalDate.now(clock.withZone(ZoneId.of("Europe/Zurich")));
+            uri = URI.create(source.replace(DATE, date.format(DateTimeFormatter.ofPattern("dd-MM-uuuu", Locale.ROOT))));
+        } else {
+            uri = Path.of(source).toRealPath().toUri();
         }
-        var date = LocalDate.now(clock.withZone(ZoneId.of("Europe/Zurich")));
-        var uri = URI.create(source.replace(DATE, date.format(DateTimeFormatter.ofPattern("dd-MM-uuuu", Locale.ROOT))));
-        return resolver.resolve(uri, source + "\n" + options, ttl, online, 256L << 20, token, file -> {
+        if ("file".equals(uri.getScheme()) && !Files.isRegularFile(Path.of(uri)))
+            throw new IOException("Expected one CSV file for " + name);
+        return resolver.resolve(uri, key + "\n" + options, ttl, online, 256L << 20, token, file -> {
             try (var csv = new CsvReader(plan, Files.newInputStream(file), options)) {
                 for (var e = csv.readNext(token); e.isPresent(); e = csv.readNext(token)) {
                     if (e.get() instanceof TransferEvent.ObjectEvent row &&

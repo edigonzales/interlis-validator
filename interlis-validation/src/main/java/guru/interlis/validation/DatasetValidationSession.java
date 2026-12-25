@@ -100,6 +100,13 @@ public final class DatasetValidationSession implements AutoCloseable {
 
     /** Reads one input through EOF. Any failure makes the session terminal. */
     public void readInput(InputDescriptor input, TransferReader reader, CancellationToken cancellation) {
+        readInput(input, reader, basket -> true, cancellation);
+    }
+
+    /** Reads through EOF, validating the wire sequence even for baskets excluded from storage and checks. */
+    public void readInput(InputDescriptor input, TransferReader reader,
+                          java.util.function.Predicate<TransferEvent.StartBasket> include,
+                          CancellationToken cancellation) {
         requireOpen();
         state = State.READING;
         try {
@@ -117,6 +124,8 @@ public final class DatasetValidationSession implements AutoCloseable {
             long inputOrdinal = inputs.size() + 1L;
             boolean checkLocal = input.role() == InputRole.PRIMARY;
             var inputState = new InputState();
+            Objects.requireNonNull(include, "include");
+            boolean excluded = false;
             for (;;) {
                 cancellation.throwIfCancellationRequested();
                 var next = reader.readNext(cancellation);
@@ -128,6 +137,11 @@ public final class DatasetValidationSession implements AutoCloseable {
                     break;
                 }
                 var event = next.orElseThrow();
+                if (event instanceof TransferEvent.StartBasket basket) excluded = !include.test(basket);
+                if (excluded) {
+                    if (event instanceof TransferEvent.EndBasket) excluded = false;
+                    continue;
+                }
                 if (event instanceof TransferEvent.StartTransfer) {
                     inputState.namespaces = Map.copyOf(reader.stableIdentityNamespaces());
                     inputState.xtfEncoding = Objects.requireNonNull(reader.xtfEncoding(), "reader XTF encoding");

@@ -17,6 +17,9 @@ public final class EffectiveValidationConfiguration {
     private final Map<String,List<Assignment>> settings;
     private final List<Assignment> history;
     private final List<Path> files;
+    private final ReferenceResources resources;
+    /** Resources of the current resolution, shared with the mapping reader. */
+    public ReferenceResources resources() { return resources; }
     private final DatasetIndex index;
     private final Map<String,CsvSource> csvSources;
 
@@ -34,7 +37,8 @@ public final class EffectiveValidationConfiguration {
     }
 
     EffectiveValidationConfiguration(Map<String,List<Assignment>> settings, List<Assignment> history,
-                                     Collection<Path> files, DatasetIndex index) {
+                                     Collection<Path> files, DatasetIndex index, ReferenceResources resources) {
+        this.resources = resources;
         var copy = new LinkedHashMap<String,List<Assignment>>();
         settings.forEach((key, values) -> copy.put(key, List.copyOf(values)));
         this.settings = Collections.unmodifiableMap(copy);
@@ -71,7 +75,7 @@ public final class EffectiveValidationConfiguration {
         for (var entry : settings.getOrDefault(key, List.of())) {
             try {
                 if (key.equals("refdata") && entry.value().startsWith("datasource:")) continue;
-                files.addAll(LocalSources.resolve(index, entry.value(), DatasetIndex.Format.XTF));
+                files.addAll(resources.resolve(index, entry.value(), DatasetIndex.Format.XTF));
             } catch (IllegalArgumentException invalid) {
                 throw entry.error(invalid.getMessage());
             }

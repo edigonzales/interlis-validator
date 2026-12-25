@@ -56,7 +56,7 @@ public final class ReferenceDataResolver {
         for (var ref : references) {
             token.throwIfCancellationRequested();
             if (ref.startsWith("datasource:")) names.add(ref.substring(11));
-            else files.addAll(LocalSources.resolve(index, ref, DatasetIndex.Format.XTF));
+            else files.addAll(mapping.resources.resolve(index, ref, DatasetIndex.Format.XTF));
         }
         return new Sources(new Selection(List.copyOf(observed), unmatched, List.copyOf(files)), names);
     }

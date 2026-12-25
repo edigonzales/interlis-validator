@@ -71,6 +71,8 @@ final class ValidatorCommand {
         } catch (OperationCancelledException cancelled) {
             int code = cancelled.reason() == CancellationReason.RESOURCE_LIMIT ? 3 : 4;
             return output.failure(code, output.phase, List.of(cancelled.reason().name()));
+        } catch (ReferenceResources.Unavailable unavailable) {
+            return output.failure(5, "reference retrieval", List.of(unavailable.getMessage()));
         } catch (XtfHeaderProbe.InvalidHeader invalid) {
             return output.failure(1, "header", List.of(invalid.getMessage()), "INVALID_WIRE");
         } catch (ActiveCoverage.PrimaryModelMismatch mismatch) {
@@ -99,12 +101,13 @@ final class ValidatorCommand {
             throws Failure, IOException, XtfHeaderProbe.InvalidHeader {
         output.phase = "configuration";
         token.throwIfCancellationRequested();
-        var config = options.configuration().resolve(cwd, token);
         if (options.has("--online-refdata") && options.has("--offline"))
             throw new Failure(2, "options", "Incompatible --offline and --online-refdata");
-        var csvNames = new LinkedHashSet<>(config.directSources());
+        output.resources = options.configuration().resources(options.has("--online-refdata"), token);
+        var config = options.configuration().resolve(cwd, output.resources, token);
+        var rules = new BasketRules(config, options.has("--separate-models"));
         var refModels = new LinkedHashSet<>(config.values("refModels"));
-        for (var name : csvNames) refModels.add(config.csvSource(name).model());
+        for (var name : config.directSources()) refModels.add(config.csvSource(name).model());
         output.validationScope = config.scope().orElse(null);
         if (output.logs != null) {
             config.files().forEach(output.logs::protect);
@@ -114,7 +117,7 @@ final class ValidatorCommand {
         var paths = new HashSet<Path>();
         var mappingPaths = config.paths("refmapping");
         if (output.logs != null) mappingPaths.forEach(output.logs::protect);
-        var mapping = mappingPaths.isEmpty() ? null : new ReferenceDataMapping.Reader(token).read(mappingPaths, token);
+        var mapping = mappingPaths.isEmpty() ? null : new ReferenceDataMapping.Reader(token).read(mappingPaths, token, config.resources());
         output.phase = "input";
         List<Path> direct;
         try {
@@ -166,12 +169,48 @@ final class ValidatorCommand {
                 output.logs == null ? ignored -> { } : output.logs::protect).withGeometry(JtsGeometryEngine.standard());
         try {
             bindings = ModelParameters.bind(schema, bindings, options.parameters(), config.scope(),
-                    options.configuration().scopeParameter());
+                    options.configuration().scopeParameter().or(() -> config.values("scopeParameter").stream().findFirst()));
         } catch (IllegalArgumentException invalid) {
             throw new Failure(2, "options", invalid.getMessage());
         }
+        var groups = rules.separate ? primary.stream().map(List::of).toList() : List.of(primary);
+        if (groups.isEmpty()) throw new Failure(2, "configuration", "No primary models");
+        int fixedInputs = inputs.size();
+        var references = new LinkedHashSet<ValidationInput>();
+        try {
+            for (var subjects : groups) {
+                var validations = additional;
+                if (rules.separate) {
+                    String name = graph.symbol(subjects.getFirst().symbol()).orElseThrow().name().value();
+                    output.currentModel = name;
+                    if (output.logs != null) output.logs.info("Validating " + name);
+                    var selected = config.validationModels(active.contains(name) ? List.of(name) : List.of());
+                    validations = additional.stream().filter(ref -> selected.contains(
+                            graph.symbol(ref.symbol()).orElseThrow().name().value())).toList();
+                }
+                validateGroup(configured, config, mapping, rules, transfer, bindings, subjects, validations,
+                        cwd, new HashSet<>(paths), output, token);
+                var mappedInputs = inputs.subList(fixedInputs, inputs.size());
+                references.addAll(mappedInputs);
+                mappedInputs.clear();
+            }
+        } finally {
+            inputs.addAll(references);
+        }
+        return output.report();
+    }
+
+    private static void validateGroup(ValidatorOptions options, EffectiveValidationConfiguration config,
+            ReferenceDataMapping mapping, BasketRules rules, TransferPlan transfer, RuntimeBindings bindings,
+            List<guru.interlis.model.SymbolRef> subjects, List<guru.interlis.model.SymbolRef> validations,
+            Path cwd, Set<Path> paths, ValidationOutput output, CancellationToken token)
+            throws Failure, IOException, XtfHeaderProbe.InvalidHeader {
+        var schema = transfer.schema();
+        var inputs = output.inputs;
+        var csvNames = new LinkedHashSet<>(config.directSources());
+        int missing = output.unavailableSources.size();
         output.phase = "validation planning";
-        var plan = switch (ValidationPlanner.plan(transfer, ValidationProfile.DATASET, bindings, primary, additional)) {
+        var plan = switch (ValidationPlanner.plan(transfer, ValidationProfile.DATASET, bindings, subjects, validations)) {
             case ValidationPlanningResult.Ready ready -> ready.plan();
             case ValidationPlanningResult.Rejected rejected ->
                     throw new Failure(5, output.phase, rejected.problems().toString());
@@ -181,7 +220,7 @@ final class ValidatorCommand {
         if (output.logs != null) output.logs.messages = output.messages;
         var local = new ValidationOptions(options.maxDiagnostics(), true, options.has("--strict-charset"));
         var dataset = new DatasetOptions(local, output.scope);
-        var coverage = new ActiveCoverage(plan);
+        var coverage = new ActiveCoverage(plan, rules);
         ValidationReport report;
         output.phase = "storage";
         try (var storage = openStorage(options, cwd);
@@ -193,9 +232,10 @@ final class ValidatorCommand {
                 int primaryCount = options.primary().size();
                 for (var input : inputs.subList(0, primaryCount)) {
                     output.currentInput = input.path();
-                    read(input, transfer, run, coverage, !configured.models().isEmpty(), token);
+                    read(input, transfer, run, coverage, !options.models().isEmpty(), token);
                 }
                 output.currentInput = null;
+                if (rules.separate) rules.verify();
                 if (mapping != null) {
                     selectReferences(config, mapping, transfer, coverage, cwd, paths, output, csvNames, token);
                     publish = true;
@@ -228,17 +268,18 @@ final class ValidatorCommand {
                     read(input, transfer, run, coverage, false, token);
                 }
                 output.currentInput = null;
+                if (!rules.separate) rules.verify();
                 output.phase = "validation";
                 report = run.finish(token);
             } finally {
-                if (publish) output.provisional = run.findings();
+                if (publish || rules.separate) output.findings(run.findings());
                 else if (output.logs != null) output.logs.discardFindings(options, cwd, output.scope);
             }
             output.phase = "cleanup";
         }
         token.throwIfCancellationRequested();
         output.phase = "validation";
-        return output.report(report, coverage.gaps(report.coverage(), output.scope), plan);
+        output.completed(report, coverage.gaps(report.coverage(), output.scope), plan, missing);
     }
 
     private static void selectReferences(EffectiveValidationConfiguration config, ReferenceDataMapping mapping,
@@ -248,16 +289,23 @@ final class ValidatorCommand {
         output.phase = "configuration";
         var selection = ReferenceDataResolver.selectSources(mapping, config.index(), config.scope(),
                 coverage.primaryTopics(), token);
-        output.selection = selection.local();
+        output.selections.add(selection.local());
         csvNames.addAll(selection.names());
         if (!selection.matched()) {
             throw new Failure(5, "reference selection", "No matching reference mapping for scope "
-                    + config.scope().orElse("(unspecified)") + " and topics " + output.selection.topics());
+                    + config.scope().orElse("(unspecified)") + " and topics " + selection.local().topics());
         }
         var accepted = new HashSet<String>();
         transfer.models().forEach(model -> accepted.add(model.name().declared().toString()));
-        for (var path : output.selection.files()) {
-            if (paths.contains(path)) continue;
+        for (var path : selection.local().files()) {
+            if (paths.contains(path)) {
+                if (output.currentModel != null) {
+                    for (var input : output.inputs)
+                        if (input.role() == InputRole.PRIMARY && Files.isSameFile(input.path(), path))
+                            throw new Failure(2, "reference selection", "Reference must be independent of delivery: " + path);
+                }
+                continue;
+            }
             if (output.logs != null) output.logs.protect(path);
             probe(List.of(path), InputRole.REFERENCE, cwd, paths, output, token);
             for (var name : output.inputs.getLast().header().models().keySet()) {
@@ -310,8 +358,12 @@ final class ValidatorCommand {
             }
             coverage.observe(reader, input, explicitPrimary);
             try {
-                run.readInput(new InputDescriptor(new InputId(source.value()), input.role()), reader, token);
+                run.readInput(new InputDescriptor(new InputId(source.value()), input.role()), reader,
+                        basket -> coverage.includeBasket(), token);
             } catch (Xtf24Exception failure) {
+                if (explicitPrimary && reader instanceof Xtf24Reader xtf && xtf.missingBasketModel().isPresent())
+                    throw new ActiveCoverage.PrimaryModelMismatch("Unexpected primary basket for "
+                            + xtf.missingBasketModel().orElseThrow());
                 if (input.role() == InputRole.REFERENCE && failure.reason() == Xtf24Exception.Reason.CONFIGURATION
                         && reader instanceof Xtf24Reader xtf && xtf.missingBasketModel().isPresent()) {
                     throw new Failure(2, "reference selection", failure.getMessage() + " in " + input.path()

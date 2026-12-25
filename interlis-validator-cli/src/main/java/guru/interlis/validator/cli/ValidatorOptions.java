@@ -1,7 +1,8 @@
 package guru.interlis.validator.cli;
 
 import guru.interlis.execution.CancellationToken;
-import guru.interlis.repository.DatasetIndex;
+import guru.interlis.validation.host.ReferenceResources;
+import guru.interlis.validation.host.ResourceResolver;
 import guru.interlis.validation.ValidationOptions;
 import guru.interlis.validation.host.ConfigurationResolver;
 import guru.interlis.validation.host.EffectiveValidationConfiguration;
@@ -21,11 +22,20 @@ record ValidatorOptions(List<Path> primary, Configuration configuration, List<St
                         List<String> models, List<String> validationModels, List<Path> plugins, List<String> parameters,
                         Set<String> flags, Storage storage, Optional<Path> tempDir,
                         int maxDiagnostics, Optional<Path> log, Optional<Path> xtfLog) {
-    record Configuration(Optional<String> source, List<Path> catalogs, List<String> activateFor, Optional<String> scopeParameter,
+    record Configuration(Optional<String> source, List<String> catalogs, List<String> activateFor, Optional<String> scopeParameter,
                          Map<String,List<String>> overrides) {
         EffectiveValidationConfiguration resolve(Path cwd, CancellationToken token) throws IOException {
-            var index = new DatasetIndex(catalogs.stream().map(cwd::resolve).toList(), token);
-            return new ConfigurationResolver(cwd, index).resolve(source, overrides, token);
+            return resolve(cwd, resources(false, token), token);
+        }
+
+        ReferenceResources resources(boolean online, CancellationToken token) {
+            var cache = Path.of(System.getProperty("user.home"), ".interlis", "reference-data");
+            return new ReferenceResources(new ResourceResolver(cache, java.time.Clock.systemUTC()), online, token);
+        }
+
+        EffectiveValidationConfiguration resolve(Path cwd, ReferenceResources resources, CancellationToken token) throws IOException {
+            var index = resources.index(cwd, catalogs);
+            return new ConfigurationResolver(cwd, index, resources).resolve(source, overrides, token);
         }
     }
 
@@ -36,7 +46,7 @@ record ValidatorOptions(List<Path> primary, Configuration configuration, List<St
 
     enum Storage { MEMORY, MVSTORE, FILE_POOL }
 
-    private static final Set<String> FLAGS = Set.of("--explain-config", "--help", "--version", "--offline", "--online-refdata", "--offline-models",
+    private static final Set<String> FLAGS = Set.of("--separate-models", "--explain-config", "--help", "--version", "--offline", "--online-refdata", "--offline-models",
             "--verbose", "--partial", "--strict-charset", "--json");
     private static final Set<String> VALUES = Set.of("--refmapping", "--ref-model", "--data-repository", "--validation-for",
             "--repository", "--model", "--validation-model", "--plugin", "--parameter", "--refdata", "--storage",
@@ -54,7 +64,7 @@ record ValidatorOptions(List<Path> primary, Configuration configuration, List<St
         var parameters = new ArrayList<String>();
         var primary = new ArrayList<Path>();
         var overrides = new LinkedHashMap<String,List<String>>();
-        var catalogs = new ArrayList<Path>();
+        var catalogs = new ArrayList<String>();
         var activateFor = new LinkedHashSet<String>();
         Optional<String> config = Optional.empty(), scopeParameter = Optional.empty();
         Storage storage = Storage.MEMORY;
@@ -85,7 +95,7 @@ record ValidatorOptions(List<Path> primary, Configuration configuration, List<St
                     case "--parameter" -> parameters.add(value);
                     case "--config" -> config = Optional.of(value);
                     case "--scope-parameter" -> scopeParameter = Optional.of(value);
-                    case "--data-repository" -> catalogs.add(Path.of(value));
+                    case "--data-repository" -> catalogs.add(value);
                     case "--validation-for" -> activateFor.add(value);
                     case "--scope", "--language", "--refmapping", "--refdata", "--ref-model" -> {
                         String key = arg.equals("--ref-model") ? "refModels" : arg.substring(2);
@@ -162,13 +172,14 @@ record ValidatorOptions(List<Path> primary, Configuration configuration, List<St
                        interlis-validator --help
                        interlis-validator --version [--json]
 
-                --config SOURCE      Load one local INI entry point, including baseConfig and config references.
-                --online-refdata     Allow HTTP refresh for selected CSV reference sources.
+                --config SOURCE      Load one INI entry point, including baseConfig and config references.
+                --online-refdata     Allow HTTPS retrieval of catalogs, configurations and references, and CSV refresh.
                 --offline-models     Only resolve models locally or from cache.
                 --explain-config     Show effective settings and origins without running validation.
-                --data-repository DIR  Resolve ilidata: identifiers from a local ilidata.xml (repeatable).
+                --data-repository DIR|HTTPS  Resolve ilidata: identifiers from ilidata.xml (repeatable).
                 --refmapping SOURCE  Select reference files using IliVRefData_V1_0 (repeatable).
                 --ref-model NAME     Compile an extra reference model (repeatable).
+                --separate-models   Require configured models and validate each in an isolated session.
                 --scope TEXT         Select mappings and bind IliVRuntime_V1_0.Scope if declared.
                 --scope-parameter NAME  Also bind scope to a typed model parameter.
                 --language CODE      Select localized constraint messages (default de).

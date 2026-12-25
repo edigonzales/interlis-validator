@@ -19,7 +19,8 @@ class ConfigurationTest {
     @TempDir Path dir;
 
     private JsonObject run(int expected, String... options) {
-        var args = new ArrayList<>(List.of("--json", "--offline"));
+        var args = new ArrayList<>(List.of("--json"));
+        if (!List.of(options).contains("--online-refdata")) args.add("--offline");
         args.addAll(List.of(options));
         var stdout = new StringWriter();
         var stderr = new StringWriter();
@@ -223,6 +224,93 @@ class ConfigurationTest {
         assertEquals(2, fallback.get("violations").getAsInt());
     }
 
+    @Test void httpsCatalogueAndMappingUseOriginalLocationsAndOnlyFetchSelectedData() throws Exception {
+        points();
+        var previousHome = System.getProperty("user.home");
+        var previousTls = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory();
+        try (var server = new LocalHttps(dir)) {
+            System.setProperty("user.home", dir.toString());
+            javax.net.ssl.HttpsURLConnection.setDefaultSSLSocketFactory(server.tls.getSocketFactory());
+            var root = server.root;
+            server.files.put("/repo/ilidata.xml", """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <TRANSFER xmlns="http://www.interlis.ch/INTERLIS2.3">
+                    <HEADERSECTION SENDER="test" VERSION="2.3"><MODELS>
+                    <MODEL NAME="DatasetIdx16" VERSION="2018-11-21" URI="mailto:ce@eisenhutinformatik.ch"/>
+                    </MODELS></HEADERSECTION>
+                    <DATASECTION><DatasetIdx16.DataIndex BID="a">
+                    %s%s%s
+                    </DatasetIdx16.DataIndex></DATASECTION></TRANSFER>
+                    """.formatted(metadata("profile", "text/plain", "cfg/profile.ini"),
+                    metadata("mapping", "text/xml", "map/index.xtf"), metadata("data", "text/xml", "ref/data.xtf")));
+            server.files.put("/repo/cfg/profile.ini", "[CONFIGURATION]\nbaseConfig=file:base.ini\n");
+            server.files.put("/repo/cfg/base.ini", "[interlis.validator]\nrefmapping=ilidata:mapping\n");
+            server.files.put("/repo/map/index.xtf", mapping("""
+                    <RefData i:tid="a"><scope>0449</scope><refdata>ilidata:data</refdata>
+                    <refdata>%s/direct.xtf</refdata><refdata>file:relative.xtf</refdata></RefData>
+                    <RefData i:tid="b"><scope>449</scope><refdata>%s/unused.xtf</refdata></RefData>
+                    """.formatted(root, root)));
+            for (String path : List.of("ref/data", "direct", "map/relative"))
+                server.files.put("/repo/" + path + ".xtf", Files.readString(dir.resolve("points.xtf"))
+                        .replaceAll("(?s)<Survey.*?</Survey>", "<Survey i:bid=\"" + Path.of(path).getFileName() + "\"/>"));
+            var args = new ArrayList<>(List.of("--config", "ilidata:profile", "--data-repository", root,
+                    "--scope", "0449", "points.xtf"));
+            run(5, args.toArray(String[]::new));
+            assertTrue(server.requests.isEmpty());
+            args.add("--online-refdata");
+            var result = run(0, args.toArray(String[]::new));
+            assertEquals(3, result.getAsJsonArray("mappedReferences").size());
+            assertTrue(result.get("resources").toString().contains("id=data version=1"));
+            assertEquals(7, server.requests.size());
+            assertFalse(server.requests.contains("/repo/unused.xtf"));
+            args.removeLast();
+            assertEquals(result.get("diagnostics"), run(0, args.toArray(String[]::new)).get("diagnostics"));
+            assertEquals(7, server.requests.size());
+            server.files.put("/repo/error.ini", "[CONFIGURATION]\nbaseConfig=file:/etc/local.ini");
+            run(2, "--config", root + "/error.ini", "--online-refdata", "--explain-config");
+            server.files.put("/repo/broken.xtf", "<transfer>");
+            run(3, "--refdata", root + "/broken.xtf", "--online-refdata", "points.xtf");
+            run(5, "--refdata", root + "/broken.xtf", "points.xtf");
+        } finally {
+            javax.net.ssl.HttpsURLConnection.setDefaultSSLSocketFactory(previousTls);
+            System.setProperty("user.home", previousHome);
+        }
+    }
+
+    private static String metadata(String id, String format, String path) {
+        return """
+                <DatasetIdx16.DataIndex.DatasetMetadata TID="%1$s"><id>%1$s</id><version>1</version>
+                <owner>https://example.org</owner><files><DatasetIdx16.DataFile>
+                <fileFormat>%2$s</fileFormat><file><DatasetIdx16.File><path>%3$s</path></DatasetIdx16.File></file>
+                </DatasetIdx16.DataFile></files></DatasetIdx16.DataIndex.DatasetMetadata>
+                """.formatted(id, format, path);
+    }
+
+    @Test void basketRulesDistinguishDeliveryAndReferencesAndExcludeObjects() throws Exception {
+        points();
+        String data = Files.readString(dir.resolve("points.xtf"));
+        write("empty.xtf", data.replaceAll("(?s)<Survey.*?</Survey>", "<Survey i:bid=\"empty\"/>"));
+        write("header.xtf", data.replaceAll("(?s)<Survey.*?</Survey>", ""));
+        var config = "[ch.ehi.ilivalidator]\nmodels=Points\nmandatoryBaskets=Points.Survey\nbannedBaskets=ANY\n";
+        write("rules.ini", config);
+        run(0, "--config", "rules.ini", "empty.xtf");
+        run(1, "--config", "rules.ini", "header.xtf");
+        run(0, "--config", "rules.ini", "--refdata", "empty.xtf", "header.xtf");
+        run(1, "--separate-models", "--config", "rules.ini", "--refdata", "empty.xtf", "header.xtf");
+        write("rules.ini", "[PARAMETER]\noptionalBaskets=Points.More\n");
+        run(1, "--config", "rules.ini", "points.xtf");
+        write("rules.ini", "[PARAMETER]\nmandatoryBaskets=ANY\nbannedBaskets=Points.Survey\n");
+        run(0, "--config", "rules.ini", "points.xtf");
+        write("rules.ini", "[PARAMETER]\nskippedBaskets=Points.Survey\nbannedBaskets=ANY\n");
+        assertEquals(0, run(0, "--config", "rules.ini", "points.xtf").get("objects").getAsInt());
+        run(1, "--config", "rules.ini", "--refdata", "empty.xtf", "points.xtf");
+        write("rules.ini", config + "skipBaskets=Points.Survey\n");
+        run(1, "--config", "rules.ini", "points.xtf");
+        run(0, "--config", "rules.ini", "--refdata", "empty.xtf", "points.xtf");
+        write("rules.ini", "[PARAMETER]\nmandatoryBaskets=Points.Survey;bad\n");
+        run(2, "--config", "rules.ini", "points.xtf");
+    }
+
     @Test void xtf23AdditionalTopicsAreCollectedOnceAcrossRepeatedBaskets() throws Exception {
         write("Data.ili", """
                 INTERLIS 2.3;
@@ -243,6 +331,10 @@ class ConfigurationTest {
                   </DATASECTION>
                 </TRANSFER>
                 """);
+        write("rules.ini", "[PARAMETER]\nmandatoryBaskets=Data.Base\nbannedBaskets=ANY\n");
+        run(0, "--config", "rules.ini", "data.xtf");
+        write("rules.ini", "[PARAMETER]\nbannedBaskets=Data.Base\n");
+        run(1, "--config", "rules.ini", "data.xtf");
         write("mapping.xtf", mapping(entry("<topic>Data.Extra</topic><refdata>file:data.xtf</refdata>")));
         var result = run(0, "--refmapping", "mapping.xtf", "data.xtf");
         assertEquals("[\"Data.Base\",\"Data.Extra\"]", result.get("primaryTopics").toString());

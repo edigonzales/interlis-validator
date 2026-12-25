@@ -18,7 +18,12 @@ public final class ReferenceDataMapping {
     private final Map<Key,List<String>> byKey = new LinkedHashMap<>();
     private final List<Path> sources;
 
-    private ReferenceDataMapping(List<Path> sources) { this.sources = List.copyOf(sources); }
+    final ReferenceResources resources;
+
+    private ReferenceDataMapping(List<Path> sources, ReferenceResources resources) {
+        this.sources = List.copyOf(sources);
+        this.resources = resources;
+    }
 
     public List<Path> sources() { return sources; }
 
@@ -46,7 +51,12 @@ public final class ReferenceDataMapping {
 
         /** Reads each mapping once. Invalid files fail as configuration errors before any primary object is read. */
         public ReferenceDataMapping read(List<Path> sources, CancellationToken token) throws IOException {
-            var result = new ReferenceDataMapping(sources);
+            return read(sources, token, new ReferenceResources());
+        }
+
+        /** Resolves relative addresses against original locations, even for cached mappings. */
+        public ReferenceDataMapping read(List<Path> sources, CancellationToken token, ReferenceResources resources) throws IOException {
+            var result = new ReferenceDataMapping(sources, resources);
             var graph = transfer.schema().semanticGraph();
             for (var file : sources) {
                 token.throwIfCancellationRequested();
@@ -84,7 +94,7 @@ public final class ReferenceDataMapping {
             if (ref instanceof TransferValue.Text value) {
                 try {
                     byKey.computeIfAbsent(key, ignored -> new ArrayList<>())
-                            .add(LocalSources.relativeTo(file.getParent(), value.value()));
+                            .add(resources.relativeTo(file, value.value()));
                 } catch (IllegalArgumentException invalid) {
                     throw new IllegalArgumentException(file + ": refdata " + invalid.getMessage(), invalid);
                 }

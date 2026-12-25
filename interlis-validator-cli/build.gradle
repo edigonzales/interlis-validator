@@ -49,6 +49,7 @@ tasks.named('startScripts') {
 
 javaModuleTesting.whitebox(testing.suites.test) {
     requires.add('org.junit.jupiter.params')
+    requires.add('jdk.httpserver')
 }
 
 // JPMS may hold plugin JARs open until the test worker exits on Windows.

@@ -1,11 +1,7 @@
 package guru.interlis.validation.host;
 
-import guru.interlis.repository.DatasetIndex;
-import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 /** Local path syntax is allowed in the CLI and INI. Mappings have already passed URI validation. */
 final class LocalSources {
@@ -14,6 +10,7 @@ final class LocalSources {
     static String relativeTo(Path base, String source) {
         if (source.matches("datasource:[A-Za-z][A-Za-z0-9_]*")) return source;
         if (source.startsWith("ilidata:") && source.length() > 8) return source;
+        if (source.startsWith("https:")) return source;
         Path file;
         if (source.startsWith("file:")) {
             var uri = URI.create(source);
@@ -24,15 +21,8 @@ final class LocalSources {
         } else {
             file = Path.of(source);
             if (!file.isAbsolute() && source.matches("[a-zA-Z][a-zA-Z0-9+.-]*:.*"))
-                throw new IllegalArgumentException("Only local files and ilidata: identifiers are supported");
+                throw new IllegalArgumentException("Only local files, HTTPS and ilidata: identifiers are supported");
         }
         return base.resolve(file).toAbsolutePath().normalize().toString();
-    }
-
-    static List<Path> resolve(DatasetIndex index, String source, DatasetIndex.Format format) throws IOException {
-        if (source.startsWith("ilidata:")) return index.resolve(source.substring(8), format);
-        var path = Path.of(source);
-        if (!Files.isRegularFile(path)) throw new IOException("Not a regular file: " + path);
-        return List.of(path.toRealPath());
     }
 }

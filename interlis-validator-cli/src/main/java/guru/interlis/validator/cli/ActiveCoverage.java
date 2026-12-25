@@ -31,7 +31,13 @@ final class ActiveCoverage {
     private final List<UncheckedRuleInfo> planned;
     private final Set<UncheckedRuleInfo> applicable = new LinkedHashSet<>();
 
-    ActiveCoverage(ValidationPlan validation) {
+    private final BasketRules rules;
+    private boolean include;
+
+    boolean includeBasket() { return include; }
+
+    ActiveCoverage(ValidationPlan validation, BasketRules rules) {
+        this.rules = rules;
         this.validation = validation;
         this.observed = new PrimaryTopics(validation);
         this.planned = validation.uncheckedRules();
@@ -49,13 +55,15 @@ final class ActiveCoverage {
                     if (!matchesHeader(input.header(), plan, transfer, reader)) {
                         throw new IllegalStateException("Transfer model declarations differ from the prepared header");
                     }
-                    if (requirePrimary && transfer.models().stream()
+                    if (requirePrimary && !rules.separate && transfer.models().stream()
                             .noneMatch(model -> validation.selectsPrimaryModel(model.model()))) {
                         throw new PrimaryModelMismatch("No declared transfer model matches the requested primary models");
                     }
                 } else if (event instanceof TransferEvent.StartBasket basket) {
-                    selected = observed.observe(role, basket);
-                    if (requirePrimary && !selected) {
+                    include = rules.include(role, validation.declarationName(basket.topic()).toString());
+                    selected = include && observed.observe(role, basket);
+                    if (rules.separate && role == InputRole.PRIMARY) include = selected;
+                    if (requirePrimary && include && !selected) {
                         throw new PrimaryModelMismatch("Basket is outside the requested primary models");
                     }
                 } else if (selected && !planned.isEmpty() && event instanceof TransferEvent.ObjectEvent object) {

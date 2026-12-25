@@ -6,7 +6,6 @@ import guru.interlis.model.SemanticGraph;
 import guru.interlis.validation.DatasetScope;
 import guru.interlis.validation.ValidationDiagnostic;
 import guru.interlis.validation.ValidationDiagnosticSink;
-import guru.interlis.validation.ValidationReport;
 
 import javax.xml.stream.XMLStreamException;
 import java.io.BufferedWriter;
@@ -47,7 +46,7 @@ final class ValidationLogs implements ValidationDiagnosticSink, AutoCloseable {
             options.primary().forEach(path -> protect(cwd.resolve(path).normalize()));
             options.plugins().forEach(path -> protect(cwd.resolve(path).normalize()));
             options.configuration().source().filter(name -> !name.contains(":")).ifPresent(name -> protect(cwd.resolve(name)));
-            options.configuration().catalogs().forEach(dir -> protect(cwd.resolve(dir).resolve("ilidata.xml")));
+            options.configuration().catalogs().stream().filter(dir -> !dir.startsWith("https:")).forEach(dir -> protect(cwd.resolve(dir).resolve("ilidata.xml")));
             if (options.log().isPresent()) text = stage(cwd.resolve(options.log().get()));
             if (options.xtfLog().isPresent()) xtf = new IliVErrorsWriter(stage(cwd.resolve(options.xtfLog().get())));
             checkTargets();
@@ -153,9 +152,9 @@ final class ValidationLogs implements ValidationDiagnosticSink, AutoCloseable {
         finish(result, violations, null, null);
     }
 
-    void report(JsonObject result, ValidationReport report, List<String> gaps) {
+    void report(JsonObject result, long violations, long objects, List<String> gaps) {
         for (var gap : gaps) event("Warning", "Unchecked: " + gap, null, new JsonObject());
-        finish(result, report.detectedViolations(), report.inspectedObjects(), gaps.size());
+        finish(result, violations, objects, gaps.size());
     }
 
     private void finish(JsonObject result, long violations, Long objects, Integer unchecked) {
@@ -185,7 +184,7 @@ final class ValidationLogs implements ValidationDiagnosticSink, AutoCloseable {
         }
     }
 
-    private void info(String message) {
+    void info(String message) {
         event("Info", message, null, new JsonObject());
     }
 
