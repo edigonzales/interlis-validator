@@ -272,7 +272,7 @@ interlis-validator --strict-charset --log zeichenvorrat.log daten.xtf
 Ohne diese Option akzeptiert der Validator zusätzliche Zeichen ohne
 Hinweis oder offene Prüfung. In INTERLIS 2.3 setzt er dabei einen
 entsprechenden Kontrakt voraus. `--strict-charset` prüft den
-[Zeichenvorrat gemäss XTF 45](../contracts/norm-decisions.md#xtf-decision-45).
+[Zeichenvorrat gemäss XTF 45](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45).
 
 | Version | Geprüfter Zeichenvorrat | Folge einer Abweichung |
 |---|---|---|
@@ -412,7 +412,7 @@ Vor dem Datensatzabschluss meldet das Kommando die
 betroffene Phase und die bis dahin verfügbaren Diagnosen. Ist `completed`
 false, zählt `violations` nur die bis zur Unterbrechung beobachteten
 Verletzungen. Die Versionsabfrage
-verwendet den Status `ok` und die Phase `version`.
+verwendet den Status `ok` und die Phase `version`. `gitCommit` enthält den Git-Stand des Validators. Die Textausgabe von `--version` schreibt Werkzeug, Version und Commit nach stderr.
 
 Bei nachgewiesenen Verletzungen und zugleich offenen Regeln gilt Exitcode 1.
 Technische Fehler und kontrollierte Abbrüche führen auch nach bereits

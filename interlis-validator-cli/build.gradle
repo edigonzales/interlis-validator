@@ -8,12 +8,12 @@ application {
 }
 
 dependencies {
-    implementation project(':interlis-compiler')
-    implementation project(':interlis-workspace')
-    implementation project(':interlis-repository')
-    implementation project(':interlis-transfer')
-    implementation project(':interlis-xtf')
-    implementation project(':interlis-csv')
+    implementation "guru.interlis:interlis-compiler:$interlisVersion"
+    implementation "guru.interlis:interlis-workspace:$interlisVersion"
+    implementation "guru.interlis:interlis-repository:$interlisVersion"
+    implementation "guru.interlis:interlis-transfer:$interlisVersion"
+    implementation "guru.interlis:interlis-xtf:$interlisVersion"
+    implementation "guru.interlis:interlis-csv:$interlisVersion"
     implementation project(':interlis-validation')
     implementation project(':interlis-validation-host')
     implementation project(':interlis-validation-functions')
@@ -30,11 +30,6 @@ distributions.main {
         from rootProject.file('LICENSE')
         from rootProject.file('packaging/validator')
         into('licenses') {
-            from(rootProject.file('interlis-compiler/src/main/antlr/NOTICE')) {
-                rename { 'Grammar-NOTICE.txt' }
-            }
-            from rootProject.file('interlis-compiler/src/main/antlr/LICENSE')
-            from rootProject.file('testdata/reference/unicode/17.0.0/UNICODE-LICENSE.txt')
             from rootProject.file('packaging/licenses')
         }
     }
@@ -65,4 +60,15 @@ tasks.named('test') {
     systemProperty 'plugin.fixtures', pluginFixtures.get().asFile.absolutePath
     finalizedBy cleanPluginFixtures
     inputs.dir(rootProject.file('examples/sdk/validation/functions')).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+def revision = providers.exec {
+    commandLine 'git', 'rev-parse', '--verify', 'HEAD'
+    ignoreExitValue = true
+}.standardOutput.asText.map { it.trim() ?: 'unknown' }
+tasks.named('processResources') {
+    inputs.property('revision', revision)
+    filesMatching('guru/interlis/validator/cli/revision.txt') {
+        expand(revision: inputs.properties.revision)
+    }
 }

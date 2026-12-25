@@ -1,16 +1,6 @@
-# Java SDK
+# Java-SDK
 
-Verwende für eingebettete JVM-Anwendungen ein Java-25-JDK. Die CI veröffentlicht
-die Compiler- und Validator-Bibliotheken sowie die Distributions-ZIPs
-für Compiler und Validator. Der [Language Server](https://github.com/edigonzales/interlis-language-server) bezieht Workspace, Compiler und Projektion als Maven-Snapshots. Das SDK-ZIP kannst du lokal mit Gradle bauen.
-
-Für lokale Abfragen gibt es eine eigene [Anleitung zum Object Explorer](https://github.com/edigonzales/interlis-explorer/blob/main/docs/usage/explorer-sdk.md).
-
-## Compiler
-
-Für eine Gradle-Anwendung füge die Compiler-Abhängigkeit und das Snapshot-Repository
-hinzu. Das Modellmodul wird transitiv aufgelöst. Die ANTLR-Laufzeit kommt von
-Maven Central.
+## Maven-Repository
 
 ```groovy
 repositories {
@@ -20,47 +10,14 @@ repositories {
     }
     mavenCentral()
 }
-
-dependencies {
-    implementation 'guru.interlis:interlis-compiler:0.2.0-SNAPSHOT'
-}
 ```
-
-Auf dem Modulpfad deklariert ein Java-Modul `requires guru.interlis.compiler;`.
-
-`./gradlew sdkZip` erzeugt `build/distributions/sdk/sdk.zip` mit CLI,
-Compilerbibliotheken, Versionsmanifest und zwei [ausführbaren Beispielen](../../examples/sdk/README.md).
-
-`CompileModel` erzeugt eine `SourceText` mit Quell-ID und Revision,
-erstellt eine `CompilationRequest` mit expliziter Modellwurzel und ruft
-`CompilerEngines.create().compile(...)` auf. Bei `CompilationOutcome.Succeeded`
-steht das unveränderliche `CompiledSchema` für Modellabfragen zur Verfügung.
-Andere Outcomes unterscheiden fachliche Ablehnung, Abbruch und technische
-Fehler. Diagnosen und Abfragen beziehen sich auf die jeweilige Revision.
-Siehe [Compiler- und Modellvertrag](../contracts/compiler-and-model.md).
-
-[`RepositoryNetworkExample`](../../examples/sdk/RepositoryNetworkExample.java) zeigt,
-wie du einen Repository-Zugriff mit `HostRepositories.createObserved(...)`
-erzeugst und seine HTTP-Clients nach dem letzten Gebrauch mit
-`try-with-resources` freigibst.
-
-Seit Java-API `0.23` ist `HostRepositories.Access` eine Klasse mit privatem
-Konstruktor. Der öffentliche Record-Konstruktor entfällt. Wenn du bisher
-eigene Loader und Speicher an `new HostRepositories.Access(...)` übergeben
-hast, erzeuge den Dienst direkt mit
-`new RepositoryClosureService(loader, store, observer)`.
-
-Eine Anwendung, die Quellen selbst bereitstellt, kann direkt ein `SourceSet`
-übergeben. Wiederholte Analysen im Editor verwenden einen [Workspace](../contracts/workspace-and-lsp.md).
-Diagramme und Dokumentation stammen aus [Projektionen](../contracts/projection.md).
-Die Javadoc der jeweiligen Module beschreibt Signaturen und Packageexports.
 
 ## Validator
 
 Für eigene Plugins genügt `compileOnlyApi 'guru.interlis:interlis-validation:0.2.0-SNAPSHOT'`
 im Gradle-Projekt mit `java-library`. Der Validator stellt die API zur Laufzeit
 bereit. Ein eigener Host bindet die benötigten Bibliotheken mit dem
-[oben konfigurierten Repository](#compiler) ein.
+[oben konfigurierten Repository](#maven-repository) ein.
 
 ```groovy
 dependencies {
@@ -73,9 +30,9 @@ dependencies {
 }
 ```
 
-Für die CLI mit eigener Java-25-Laufzeit steht
+Für die CLI mit separat bereitgestelltem Java 25 steht
 `guru.interlis:interlis-validator-bindist:0.2.0-SNAPSHOT@zip` bereit.
-Bei lokaler Entwicklung ersetzt `./gradlew --include-build ../interlis-java build`
+Bei lokaler Entwicklung ersetzt `./gradlew --include-build ../interlis-validator --include-build ../interlis-java build`
 im Verbraucher die Module und das ZIP durch ihre lokalen Gradle-Projekte.
 
 Das [Validatorbeispiel](../../examples/sdk/validation/README.md) läuft mit
@@ -303,12 +260,7 @@ vorbereiteter Geometrien.
 |---|---|---|
 | Werkzeug und Artefakte | `0.2.0-SNAPSHOT` | Entwicklungsstand der ausgelieferten Module |
 | Öffentliche Java-API | `0.23` | Öffentliche Packages und Typen von `guru.interlis` |
-| Diagnosekatalog | `interlis-diagnostics/v4` | Stabile Diagnosecodes und typisierte Argumente |
-| Bridge | `interlis.compiler/3.1` | Nachrichtenhülle, Ergebnisse und Abfragen |
-| Browser-Buildmanifest | `4.0` | Produktversionen, Commit und Ressourcen des Browserpakets |
-| Quellformatierung | `2.0` | Formatierungsoptionen und Ergebnisvertrag |
-| Diagramm und Diagrammoptionen | `1.0` | Diagrammstruktur, Identitäten und Optionsschema |
-| Sprachprofile | INTERLIS 2.3 und 2.4 | [Geltende Sprachauslegung](../contracts/norm-decisions.md) |
+| Sprachprofile | INTERLIS 2.3 und 2.4 | [Geltende Sprachauslegung](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md) |
 
 ## Modellgebundene CSV-Dateien
 

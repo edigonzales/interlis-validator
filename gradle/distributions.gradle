@@ -16,8 +16,7 @@ def requireMainSnapshot = { String snapshotVersion ->
     }
 }
 
-def sdkProjects = ['model', 'compiler', 'workspace', 'transfer', 'xtf', 'csv', 'repository', 'projection',
-                   'validation', 'validation-host', 'validation-functions', 'validation-jts',
+def sdkProjects = ['validation', 'validation-host', 'validation-functions', 'validation-jts',
                    'validation-mvstore'].collect { project(":interlis-${it}") }
 def validatorBundle = project(':interlis-validator-bindist')
 configure(sdkProjects + [validatorBundle]) { library ->
@@ -27,11 +26,6 @@ def verifiedValidator = providers.gradleProperty('verifiedValidatorDir').map { d
     file("${directory}/interlis-validator-bindist-${version}.zip")
 }
 evaluationDependsOn(validatorBundle.path)
-configure([project(':interlis-model'), project(':interlis-compiler')]) { library ->
-    library.tasks.named('jar', Jar) {
-        entryCompression = ZipEntryCompression.STORED
-    }
-}
 configure(sdkProjects + [validatorBundle]) { library ->
     library.publishing {
         publications {
@@ -65,48 +59,6 @@ tasks.register('publishValidatorSnapshot') {
     dependsOn sdkUploads
 }
 
-def revision = providers.exec {
-    workingDir rootProject.projectDir
-    commandLine 'git', 'rev-parse', '--verify', 'HEAD'
-    ignoreExitValue = true
-}.standardOutput.asText.map { it.trim() }
-def revisionFile = layout.buildDirectory.file('generated/revision/build-revision.txt')
-tasks.register('writeBuildRevision') {
-    inputs.property 'revision', revision
-    outputs.file revisionFile
-    doLast {
-        def file = revisionFile.get().asFile
-        file.parentFile.mkdirs()
-        file.setText(revision.get(), 'US-ASCII')
-    }
-}
-
-evaluationDependsOn(':interlis-compiler-cli')
-
-def compiler = project(':interlis-compiler-cli')
-def compilerInstall = compiler.tasks.named('installDist', Sync)
-def compilerVersion = compiler.tasks.named('writeVersionManifest')
-
-tasks.register('compilerZip', Zip) {
-    archiveBaseName = 'interlis-compiler-bindist'
-    destinationDirectory = layout.buildDirectory.dir('distributions/compiler')
-    into('cli') { from compilerInstall }
-    filesMatching('**/bin/interlis-compiler') { permissions { unix('rwxr-xr-x') } }
-    from 'LICENSE'
-    from 'packaging/compiler'
-}
-
-tasks.register('sdkZip', Zip) {
-    archiveFileName = 'sdk.zip'
-    destinationDirectory = layout.buildDirectory.dir('distributions/sdk')
-    into('cli') { from compilerInstall }
-    filesMatching('**/bin/interlis-compiler') { permissions { unix('rwxr-xr-x') } }
-    into('examples/sdk') {
-        from('examples/sdk') { exclude 'validation/**' }
-    }
-    into('version') { from compilerVersion }
-}
-
 def checksumLine = { File zip ->
     def digest = java.security.MessageDigest.getInstance('SHA-256')
     zip.withInputStream { input ->
@@ -128,152 +80,62 @@ validatorBundle.tasks.named('publishMavenJavaPublicationToJvmSnapshotsRepository
 evaluationDependsOn(':interlis-validator-cli')
 def validator = project(':interlis-validator-cli')
 def validatorInstall = validator.tasks.named('installDist', Sync)
-def compilerZip = tasks.named('compilerZip', Zip)
-def sdkZip = tasks.named('sdkZip', Zip)
-
 def os = System.getProperty('os.name')
 def arch = System.getProperty('os.arch')
 def hostTarget = os.startsWith('Windows') && arch == 'amd64' ? 'win32-x64' :
         os.startsWith('Linux') && arch == 'amd64' ? 'linux-x64' :
         os.startsWith('Mac') && arch == 'aarch64' ? 'darwin-arm64' : null
-ext.applicationHostTarget = hostTarget
-evaluationDependsOn(':interlis-compiler-gui')
-def gui = project(':interlis-compiler-gui')
-def guiRuntime = gui.tasks.named('guiRuntime')
-def guiApp = gui.tasks.named('guiApp')
-def guiInstall = gui.tasks.named('installDist', Sync)
-
 def jdk = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
-def compilerModules = files(compiler.tasks.named('jar'), compiler.configurations.jlinkModules)
-def compilerModule = compiler.application.mainModule.get()
-def aotLogging = '-Xlog:aot=off -Xlog:aot=warning:stderr'
 
-[compiler: compilerInstall, validator: validatorInstall].each { product, install ->
-    def appName = "interlis-${product}"
-    def modules = ['java.net.http', 'java.xml', 'jdk.charsets', 'jdk.crypto.ec']
-    def jlinkOptions = ['--no-header-files', '--no-man-pages']
-    if (product == 'compiler') {
-        modules.addAll(['java.logging', compilerModule])
-    }
-    // MVStore uses SQL classes through its automatic module.
-    if (product == 'validator') modules.add('java.sql')
-    def runtime = layout.buildDirectory.dir("runtime/${appName}")
-    def image = tasks.register("${product}Runtime", Exec) {
-        group = 'distribution'
-        inputs.files jdk.map { launcher ->
-            def home = launcher.metadata.installationPath
-            [home.dir('jmods'), home.file('lib/modules'), home.dir('legal')]
-        }
-        inputs.property 'modules', modules
-        inputs.property 'jlinkOptions', jlinkOptions
-        if (product == 'compiler') inputs.files compilerModules
-        outputs.dir runtime
-        doFirst {
-            if (hostTarget == null) throw new GradleException("Unsupported application platform: ${os} ${arch}")
-            delete runtime
-            runtime.get().asFile.parentFile.mkdirs()
-            def home = jdk.get().metadata.installationPath
-            commandLine home.file(os.startsWith('Windows') ? 'bin/jlink.exe' : 'bin/jlink').asFile,
-                    '--add-modules', modules.join(','), *jlinkOptions, '--output', runtime.get().asFile
-            if (product == 'compiler') args '--module-path', files(home.dir('jmods'), compilerModules).asPath
-        }
-    }
-    def cache
-    if (product == 'compiler') {
-        cache = tasks.register('compilerAotCache', Exec) {
-            group = 'distribution'
-            def output = layout.buildDirectory.file('aot/compiler.aot')
-            def models = ['testdata/models/legacy23.ili', 'testdata/models/base24.ili',
-                          'testdata/models/survey24.ili', 'testdata/conformance/metamodel/IlisMeta16.ili']
-            def options = [*compiler.tasks.named('startScripts').get().defaultJvmOpts,
-                           '--module', compilerModule + '/' + compiler.application.mainClass.get(),
-                           'check', '--offline', '--no-cache']
-            inputs.files image, models
-            inputs.property 'options', options
-            outputs.file output
-            doFirst {
-                def file = output.get().asFile
-                file.parentFile.mkdirs()
-                delete file
-                commandLine runtime.get().file(os.startsWith('Windows') ? 'bin/java.exe' : 'bin/java').asFile,
-                        "-XX:AOTCacheOutput=${file}", *options, *models
-            }
-            doLast {
-                if (!output.get().asFile.length()) throw new GradleException('Missing compiler AOT cache')
-            }
-        }
-    }
-    tasks.register("${product}AppZip", Zip) {
-        group = 'distribution'
-        archiveBaseName = appName
-        archiveClassifier = hostTarget ?: 'unsupported'
-        destinationDirectory = layout.buildDirectory.dir('distributions/apps')
-        into(appName) {
-            from(install) {
-                if (product == 'compiler') exclude 'lib/**'
-                filesMatching("bin/${appName}") {
-                    filter { line -> line == 'if [ -n "$JAVA_HOME" ] ; then' ?
-                        'JAVA_HOME=$APP_HOME/runtime\n' + line : line }
-                    if (product == 'compiler') filter { line ->
-                        if (line.trim().startsWith('MODULE_PATH=')) return null
-                        line.replace('--module-path "$MODULE_PATH"', aotLogging + ' "-XX:AOTCache=$JAVA_HOME/lib/compiler.aot"')
-                    }
-                    permissions { unix('rwxr-xr-x') }
-                }
-                filesMatching("bin/${appName}.bat") {
-                    filter { line -> line.startsWith('if defined JAVA_HOME ') ?
-                        'set "JAVA_HOME=%~dp0..\\runtime"\r\n' + line : line }
-                    if (product == 'compiler') filter { line ->
-                        line.replace('--module-path "lib"', aotLogging + ' "-XX:AOTCache=runtime\\lib\\compiler.aot"')
-                    }
-                }
-            }
-            into('runtime') {
-                from image
-                if (cache) into('lib') { from cache }
-                filesMatching(['bin/*', 'lib/jspawnhelper']) { permissions { unix('rwxr-xr-x') } }
-            }
-        }
-    }
-}
-
-def compilerAppZip = tasks.named('compilerAppZip', Zip)
-def validatorAppZip = tasks.named('validatorAppZip', Zip)
-
-def guiZip = tasks.register('compilerGuiZip', Zip) {
+def appName = "interlis-validator"
+def modules = ['java.net.http', 'java.xml', 'jdk.charsets', 'jdk.crypto.ec']
+def jlinkOptions = ['--no-header-files', '--no-man-pages']
+// MVStore uses SQL classes through its automatic module.
+modules.add('java.sql')
+def runtime = layout.buildDirectory.dir("runtime/${appName}")
+def image = tasks.register("validatorRuntime", Exec) {
     group = 'distribution'
-    archiveBaseName = 'interlis-compiler-gui-bindist'
-    destinationDirectory = layout.buildDirectory.dir('distributions/compiler-gui/bindist')
-    into('gui') { from guiInstall }
-    filesMatching('**/bin/interlis-compiler-gui') { permissions { unix('rwxr-xr-x') } }
-    into('Licenses') { from gui.tasks.named('guiLicenses') }
-    from 'packaging/compiler-gui'
+    inputs.files jdk.map { launcher ->
+        def home = launcher.metadata.installationPath
+        [home.dir('jmods'), home.file('lib/modules'), home.dir('legal')]
+    }
+    inputs.property 'modules', modules
+    inputs.property 'jlinkOptions', jlinkOptions
+    outputs.dir runtime
+    doFirst {
+        if (hostTarget == null) throw new GradleException("Unsupported application platform: ${os} ${arch}")
+        delete runtime
+        runtime.get().asFile.parentFile.mkdirs()
+        def home = jdk.get().metadata.installationPath
+        commandLine home.file(os.startsWith('Windows') ? 'bin/jlink.exe' : 'bin/jlink').asFile,
+                '--add-modules', modules.join(','), *jlinkOptions, '--output', runtime.get().asFile
+    }
 }
-
-def guiAppDir = layout.buildDirectory.dir("distributions/compiler-gui/${hostTarget}")
-def guiAppZip
-if (hostTarget == 'darwin-arm64') {
-    // Keep the signed bundle's symbolic links, executable bits and directory layout.
-    guiAppZip = tasks.register('compilerGuiAppZip', Exec) {
-        group = 'distribution'
-        def archive = guiAppDir.map { it.file("interlis-compiler-gui-${version}-${hostTarget}.zip") }
-        inputs.files guiApp
-        outputs.file archive
-        doFirst {
-            def bundle = new File(guiApp.get().outputs.files.singleFile, 'INTERLIS Compiler.app')
-            commandLine '/usr/bin/ditto', '-c', '-k', '--keepParent', '--norsrc', bundle, archive.get().asFile
+tasks.register("validatorAppZip", Zip) {
+    group = 'distribution'
+    archiveBaseName = appName
+    archiveClassifier = hostTarget ?: 'unsupported'
+    destinationDirectory = layout.buildDirectory.dir('distributions/apps')
+    into(appName) {
+        from(validatorInstall) {
+            filesMatching("bin/${appName}") {
+                filter { line -> line == 'if [ -n "$JAVA_HOME" ] ; then' ?
+                    'JAVA_HOME=$APP_HOME/runtime\n' + line : line }
+                permissions { unix('rwxr-xr-x') }
+            }
+            filesMatching("bin/${appName}.bat") {
+                filter { line -> line.startsWith('if defined JAVA_HOME ') ?
+                    'set "JAVA_HOME=%~dp0..\\runtime"\r\n' + line : line }
+            }
+        }
+        into('runtime') {
+            from image
+            filesMatching(['bin/*', 'lib/jspawnhelper']) { permissions { unix('rwxr-xr-x') } }
         }
     }
-} else {
-    guiAppZip = tasks.register('compilerGuiAppZip', Zip) {
-        group = 'distribution'
-        archiveBaseName = 'interlis-compiler-gui'
-        archiveClassifier = hostTarget ?: 'unsupported'
-        destinationDirectory = guiAppDir
-        from guiApp
-        filesMatching(['**/bin/*', '**/lib/jspawnhelper']) { permissions { unix('rwxr-xr-x') } }
-    }
 }
+
+def validatorAppZip = tasks.named('validatorAppZip', Zip)
 
 sourceSets { packageTest }
 configurations {
@@ -283,8 +145,8 @@ configurations {
     }
 }
 dependencies {
-    sdkExampleRuntime project(':interlis-projection')
-    sdkExampleRuntime project(':interlis-xtf')
+    sdkExampleRuntime "guru.interlis:interlis-projection:$interlisVersion"
+    sdkExampleRuntime "guru.interlis:interlis-xtf:$interlisVersion"
     sdkExampleRuntime project(':interlis-validation')
     packageTestImplementation platform(libs.junit.bom)
     packageTestImplementation libs.junit.jupiter
@@ -294,150 +156,17 @@ dependencies {
 tasks.named('compilePackageTestJava') { options.release = 25 }
 tasks.register('packageTest', Test) {
     group = 'verification'
-    description = 'Runs the installed compiler, SDK and validator process checks.'
+    description = 'Tests the public validation example and the installed native CLI.'
     useJUnitPlatform()
     testClassesDirs = sourceSets.packageTest.output.classesDirs
     classpath = sourceSets.packageTest.runtimeClasspath
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
-    inputs.files compilerZip, sdkZip, compilerAppZip, validatorAppZip, compilerInstall, configurations.sdkExampleRuntime
-    inputs.dir file('testdata/models')
+    inputs.files validatorAppZip, configurations.sdkExampleRuntime
     inputs.dir file('examples/sdk')
     systemProperty 'repo.root', projectDir.absolutePath
     systemProperty 'product.version', project.version
     doFirst {
-        systemProperty 'compiler.zip', compilerZip.get().archiveFile.get().asFile.absolutePath
-        systemProperty 'sdk.zip', sdkZip.get().archiveFile.get().asFile.absolutePath
-        systemProperty 'compiler.app.zip', compilerAppZip.get().archiveFile.get().asFile.absolutePath
         systemProperty 'validator.zip', validatorAppZip.get().archiveFile.get().asFile.absolutePath
-        systemProperty 'compiler.install', compilerInstall.get().destinationDir.absolutePath
         systemProperty 'sdk.example.modulepath', configurations.sdkExampleRuntime.asPath
-    }
-}
-
-[compilerZip, compilerAppZip, guiZip, guiAppZip].each { archiveTask ->
-    tasks.register("${archiveTask.name}Checksum") {
-        def archive = archiveTask.map { it.outputs.files.singleFile }
-        def sums = archive.map { new File(it.parentFile, 'SHA256SUMS') }
-        inputs.file archive
-        outputs.file sums
-        doLast {
-            sums.get().setText(checksumLine(archive.get()) + '\n', 'US-ASCII')
-        }
-    }
-}
-
-def checkedZip = layout.projectDirectory.file("publication/compiler/interlis-compiler-bindist-${version}.zip")
-def cliZips = ['linux-x64', 'win32-x64'].collectEntries { target ->
-    [(target): file("publication/compiler-cli/${target}/interlis-compiler-${version}-${target}.zip")]
-}
-def verifyCompilerCliZips = tasks.register('verifyCompilerCliZips') {
-    inputs.files cliZips.values(), cliZips.values().collect { new File(it.parentFile, 'SHA256SUMS') }
-    doLast { cliZips.values().each(verifyChecksum) }
-}
-def guiBindist = file("publication/compiler-gui/bindist/interlis-compiler-gui-bindist-${version}.zip")
-def guiZips = cliZips.keySet().collectEntries { target ->
-    [(target): file("publication/compiler-gui/${target}/interlis-compiler-gui-${version}-${target}.zip")]
-}
-def verifyCompilerGuiZips = tasks.register('verifyCompilerGuiZips') {
-    def archives = [guiBindist] + guiZips.values()
-    inputs.files archives, archives.collect { new File(it.parentFile, 'SHA256SUMS') }
-    doLast { archives.each(verifyChecksum) }
-}
-
-publishing {
-    publications {
-        compilerSnapshot(MavenPublication) {
-            artifactId = 'interlis-compiler-bindist'
-            artifact checkedZip.asFile
-            pom.packaging = 'zip'
-        }
-        compilerGuiBindistSnapshot(MavenPublication) {
-            artifactId = 'interlis-compiler-gui-bindist'
-            artifact(guiBindist) { builtBy verifyCompilerGuiZips }
-            pom.packaging = 'zip'
-        }
-        compilerGuiSnapshot(MavenPublication) {
-            artifactId = 'interlis-compiler-gui'
-            pom.packaging = 'pom'
-            guiZips.each { target, zip ->
-                artifact(zip) {
-                    classifier = target
-                    extension = 'zip'
-                    builtBy verifyCompilerGuiZips
-                }
-            }
-        }
-        compilerCliSnapshot(MavenPublication) {
-            artifactId = 'interlis-compiler-cli'
-            pom.packaging = 'pom'
-            cliZips.each { target, zip ->
-                artifact(zip) {
-                    classifier = target
-                    extension = 'zip'
-                    builtBy verifyCompilerCliZips
-                }
-            }
-        }
-    }
-    repositories {
-        maven(configureSnapshotRepository)
-    }
-}
-
-['CompilerSnapshot', 'CompilerCliSnapshot', 'CompilerGuiBindistSnapshot', 'CompilerGuiSnapshot'].each { snapshot ->
-    tasks.named("publish${snapshot}PublicationToJvmSnapshotsRepository") {
-        doFirst {
-            requireMainSnapshot(project.version.toString())
-            if (snapshot == 'CompilerSnapshot') verifyChecksum(checkedZip.asFile)
-        }
-    }
-}
-
-tasks.named('packageTest') {
-    useJUnitPlatform { excludeTags 'gui-image', 'gui-shell', 'gui-app', 'gui-bindist' }
-}
-def windowProbe = tasks.register('compileMacGuiWindowProbe', Exec) {
-    def source = file('src/packageTest/native/quit-macos-gui.swift')
-    def executable = layout.buildDirectory.file('gui-probes/quit-macos-gui')
-    inputs.file source
-    outputs.file executable
-    timeout = java.time.Duration.ofMinutes(5)
-    doFirst {
-        executable.get().asFile.parentFile.mkdirs()
-        commandLine '/usr/bin/swiftc', source, '-o', executable.get().asFile
-    }
-}
-['guiImageTest': 'gui-image', 'guiShellTest': 'gui-shell', 'guiAppTest': 'gui-app', 'guiBindistTest': 'gui-bindist'].each { name, tag ->
-    tasks.register(name, Test) {
-        group = 'verification'
-        useJUnitPlatform { includeTags tag }
-        testClassesDirs = sourceSets.packageTest.output.classesDirs
-        classpath = sourceSets.packageTest.runtimeClasspath
-        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
-        if (tag == 'gui-bindist') inputs.files guiZip
-        else inputs.files guiRuntime, guiInstall
-        if (tag != 'gui-image') inputs.files gui.sourceSets.test.output.classesDirs
-        if (tag == 'gui-app') {
-            inputs.files guiAppZip, guiApp
-            if (hostTarget == 'darwin-arm64') inputs.files windowProbe
-        }
-        if (tag != 'gui-image') outputs.upToDateWhen { false }
-        systemProperty 'repo.root', projectDir.absolutePath
-        doFirst {
-            if (tag == 'gui-bindist') {
-                systemProperty 'gui.bindist.zip', guiZip.get().archiveFile.get().asFile.absolutePath
-            } else {
-                systemProperty 'gui.runtime', guiRuntime.get().outputs.files.singleFile.absolutePath
-                systemProperty 'gui.libs', new File(guiInstall.get().destinationDir, 'lib').absolutePath
-            }
-            systemProperty 'gui.test.classes', gui.sourceSets.test.output.classesDirs.asPath
-            if (tag == 'gui-app') {
-                systemProperty 'gui.app', guiApp.get().outputs.files.singleFile.absolutePath
-                systemProperty 'gui.app.zip', guiAppZip.get().outputs.files.singleFile.absolutePath
-                if (hostTarget == 'darwin-arm64') {
-                    systemProperty 'gui.window.probe', windowProbe.get().outputs.files.singleFile.absolutePath
-                }
-            }
-        }
     }
 }

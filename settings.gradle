@@ -1,17 +1,12 @@
 pluginManagement {
-    def mirrorUser = providers.environmentVariable('SOGEO_MAVEN_MIRROR_USERNAME')
-            .orElse(providers.gradleProperty('sogeoMirrorUsername')).getOrElse('')
-    def mirrorPassword = providers.environmentVariable('SOGEO_MAVEN_MIRROR_PASSWORD')
-            .orElse(providers.gradleProperty('sogeoMirrorPassword')).getOrElse('')
+    def mirrorUser = providers.gradleProperty('sogeoMirrorUsername').getOrElse('')
+    def mirrorPassword = providers.gradleProperty('sogeoMirrorPassword').getOrElse('')
     if (mirrorUser.isBlank() != mirrorPassword.isBlank()) {
-        throw new GradleException('Configure both SOGEO_MAVEN_MIRROR_USERNAME and SOGEO_MAVEN_MIRROR_PASSWORD ' +
-                '(or sogeoMirrorUsername and sogeoMirrorPassword), or leave both unset.')
+        throw new GradleException('Set both sogeoMirrorUsername and sogeoMirrorPassword or leave both unset.')
     }
 
-    settings.ext.addMavenRepository = { handler ->
-        if (mirrorUser.isBlank()) {
-            handler.mavenCentral()
-        } else {
+    settings.ext.addSogeoMirror = { handler ->
+        if (!mirrorUser.isBlank()) {
             handler.maven {
                 name = 'sogeoMirror'
                 url = uri('https://jars.sogeo.services/maven-all/')
@@ -23,37 +18,30 @@ pluginManagement {
             }
         }
     }
-
     repositories {
-        if (mirrorUser.isBlank()) {
-            gradlePluginPortal()
-        }
-        settings.ext.addMavenRepository(delegate)
+        settings.ext.addSogeoMirror(delegate)
+        gradlePluginPortal()
     }
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { settings.ext.addMavenRepository(delegate) }
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'interlisSnapshots'
+                    url = uri('https://jars.sogeo.services/snapshots/')
+                    mavenContent { snapshotsOnly() }
+                }
+            }
+            filter { includeGroup 'guru.interlis' }
+        }
+        settings.ext.addSogeoMirror(delegate)
+        mavenCentral()
+    }
 }
 
-rootProject.name = 'interlis-java'
-include('interlis-wasm-teavm', 'interlis-wasm-webimage')
-
-include 'interlis-validator-bindist',
-        'interlis-compiler',
-        'interlis-compiler-cli',
-        'interlis-compiler-gui',
-        'interlis-model',
-        'interlis-projection',
-        'interlis-repository',
-        'interlis-transfer',
-        'interlis-validation',
-        'interlis-validation-host',
-        'interlis-validation-functions',
-        'interlis-validation-jts',
-        'interlis-validation-mvstore',
-        'interlis-validator-cli',
-        'interlis-wasm-bridge',
-        'interlis-workspace',
-        'interlis-csv', 'interlis-xtf'
+rootProject.name = 'interlis-validator'
+include 'interlis-validation', 'interlis-validation-host', 'interlis-validation-functions',
+        'interlis-validation-jts', 'interlis-validation-mvstore',
+        'interlis-validator-cli', 'interlis-validator-bindist'

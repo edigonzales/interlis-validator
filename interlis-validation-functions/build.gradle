@@ -1,4 +1,4 @@
 dependencies {
     api project(':interlis-validation')
-    implementation project(':interlis-compiler')
+    implementation "guru.interlis:interlis-compiler:$interlisVersion"
 }

@@ -1,8 +1,8 @@
 dependencies {
-    api project(':interlis-csv')
+    api "guru.interlis:interlis-csv:$interlisVersion"
     api project(':interlis-validation')
-    api project(':interlis-repository')
-    implementation project(':interlis-compiler')
-    implementation project(':interlis-transfer')
-    implementation project(':interlis-xtf')
+    api "guru.interlis:interlis-repository:$interlisVersion"
+    implementation "guru.interlis:interlis-compiler:$interlisVersion"
+    implementation "guru.interlis:interlis-transfer:$interlisVersion"
+    implementation "guru.interlis:interlis-xtf:$interlisVersion"
 }

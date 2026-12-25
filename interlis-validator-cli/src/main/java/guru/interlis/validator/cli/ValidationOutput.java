@@ -109,7 +109,9 @@ final class ValidationOutput {
 
     int version() {
         var result = base(0, "version", false);
-        if (!json) err.println(TOOL + " " + versionString());
+        String commit = gitCommit();
+        result.addProperty("gitCommit", commit);
+        if (!json) err.println(TOOL + " " + versionString() + " " + commit);
         return write(0, result);
     }
 
@@ -254,6 +256,14 @@ final class ValidationOutput {
             return 3;
         }
         return code;
+    }
+
+    private static String gitCommit() {
+        try (var stream = Main.class.getResourceAsStream("revision.txt")) {
+            return stream == null ? "unknown" : new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII).strip();
+        } catch (java.io.IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
     }
 
     static String versionString() {

@@ -1,0 +1,106 @@
+name: Validator CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validator-${{ github.event_name }}-${{ github.ref }}
+  queue: max
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - name: Preserve fixture bytes
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Test SDK, functions, CLI and installed application
+        shell: bash
+        run: ./gradlew --refresh-dependencies check packageTest
+      - name: Check the Java 25 distribution
+        if: runner.os == 'Linux'
+        run: |
+          ./gradlew :interlis-validator-bindist:validatorZip
+          cd interlis-validator-bindist/build/distributions
+          unzip -q interlis-validator-bindist-*.zip -d "$RUNNER_TEMP/validator"
+          "$RUNNER_TEMP/validator/bin/interlis-validator" --help
+          "$RUNNER_TEMP/validator/bin/interlis-validator" --version --json | grep -F "$GITHUB_SHA"
+          sha256sum interlis-validator-bindist-*.zip > SHA256SUMS
+      - name: Run the external Validator Test Suite
+        if: runner.os == 'Linux'
+        run: |
+          git clone --depth 1 --branch master https://github.com/geostandards-ch/suite-interlis.git "$RUNNER_TEMP/suite-interlis"
+          ./gradlew validatorTestSuite "-PvalidatorTestSuiteDir=$RUNNER_TEMP/suite-interlis"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tests-${{ runner.os }}
+          path: |
+            **/build/test-results/
+            build/conformance/validator-test-suite/TEST-*.xml
+            build/conformance/validator-test-suite/summary.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: interlis-validator-${{ runner.os }}
+          path: build/distributions/apps/*.zip
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: validator-bindist
+          path: interlis-validator-bindist/build/distributions/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: jvm-snapshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - uses: actions/download-artifact@v8
+        with:
+          name: validator-bindist
+          path: publication/validator
+      - name: Publish SDK and tested distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAVEN_USERNAME: ${{ secrets.SOGEO_MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.SOGEO_MAVEN_PASSWORD }}
+          ORG_GRADLE_PROJECT_sogeoMirrorUsername: ${{ secrets.SOGEO_MAVEN_MIRROR_USERNAME }}
+          ORG_GRADLE_PROJECT_sogeoMirrorPassword: ${{ secrets.SOGEO_MAVEN_MIRROR_PASSWORD }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          (cd publication/validator && sha256sum -c SHA256SUMS)
+          ./gradlew publishValidatorSnapshot -PverifiedValidatorDir=publication/validator
+      - name: Compare public snapshots with the tested distribution
+        run: python3 tools/verify-snapshots.py
