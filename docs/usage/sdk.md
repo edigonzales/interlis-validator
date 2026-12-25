@@ -32,7 +32,7 @@ dependencies {
 
 Für die CLI mit separat bereitgestelltem Java 25 steht
 `guru.interlis:interlis-validator-bindist:0.2.0-SNAPSHOT@zip` bereit.
-Bei lokaler Entwicklung ersetzt `./gradlew --include-build ../interlis-validator --include-build ../interlis-java build`
+Bei lokaler Entwicklung ersetzt `./gradlew --include-build ../interlis-validator --include-build ../interlis-compiler build`
 im Verbraucher die Module und das ZIP durch ihre lokalen Gradle-Projekte.
 
 Das [Validatorbeispiel](../../examples/sdk/validation/README.md) läuft mit
@@ -260,7 +260,7 @@ vorbereiteter Geometrien.
 |---|---|---|
 | Werkzeug und Artefakte | `0.2.0-SNAPSHOT` | Entwicklungsstand der ausgelieferten Module |
 | Öffentliche Java-API | `0.23` | Öffentliche Packages und Typen von `guru.interlis` |
-| Sprachprofile | INTERLIS 2.3 und 2.4 | [Geltende Sprachauslegung](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md) |
+| Sprachprofile | INTERLIS 2.3 und 2.4 | [Geltende Sprachauslegung](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md) |
 
 ## Modellgebundene CSV-Dateien
 

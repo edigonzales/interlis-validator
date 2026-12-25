@@ -2,7 +2,7 @@
 
 Vergleich vom 19. Dezember 2026 mit interlis-java `7cd93c6e` und
 ilivalidator 1.15.1. [Messaufbau und Fallzahlen](validator-solothurn-benchmark.md)
-und [Compilerbefunde](https://github.com/edigonzales/interlis-java/blob/main/docs/development/compiler-model-findings.md#solothurner-xtf-vergleich-vom-19-dezember-2026)
+und [Compilerbefunde](https://github.com/edigonzales/interlis-compiler/blob/main/docs/development/compiler-model-findings.md#solothurner-xtf-vergleich-vom-19-dezember-2026)
 sind separat dokumentiert. Die Beispiele benennen beobachtete Unterschiede.
 Die Akzeptanz durch die Referenz entscheidet keine Normfrage.
 
@@ -23,7 +23,7 @@ im Modell `SO_Nutzungsplanung_20171118`
   Die Rolle `Dokument` ist in Zeile 356 als `EXTERNAL` deklariert.
   Das XTF-2.3-Element trägt `REF` ohne Ziel-`BID`.
 - Unser Resolver verlangt beim Basketwechsel unter 2.3 die Ziel-`BID`
-  gemäss [XTF-Normentscheidung 38](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-38).
+  gemäss [XTF-Normentscheidung 38](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-38).
   In einer Kontrollkopie mit ergänzten Ziel-BIDs an den basketübergreifenden
   Referenzen verschwanden alle 26 Verletzungen und 15 offenen Prüfungen.
   Die Kopie erreichte `passed`. Seit der [Korrektur der Kardinalitätsprüfung](#kardinalitäten-in-der-nutzungsplanung)
@@ -35,7 +35,7 @@ Von zwölf abrufbaren `ch.so.agi.dmav.relational.fixpunkteavkategorie3.xtf`
 akzeptiert ilivalidator alle. Unser Validator meldet zwei unterschiedliche
 Probleme beim Modell `DMAV_FixpunkteAVKategorie3_V1_0`.
 
-- **[Reihenfolge im Kreisbogen](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-39).** Elf Dateien enden in der Transferphase mit
+- **[Reihenfolge im Kreisbogen](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-39).** Elf Dateien enden in der Transferphase mit
   `INVALID_WIRE` und `Expected geometry c1`. Bei Gemeinde 2542, Zeile 5,
   Spalte 1852, enthält `LFP3Nachfuehrung` mit TID
   `E2907E1D-0046-4408-970B-E09DE44C6B77` einen Bogen mit
@@ -49,7 +49,7 @@ Probleme beim Modell `DMAV_FixpunkteAVKategorie3_V1_0`.
   verschwanden alle 17 Verletzungen. Die damals offene Prüfung
   [`METAOBJECT.NameUnique`](#eindeutigkeit-von-metaobjektnamen) ist seit
   XTF 47 abgeschlossen. Die Prüfung der stabilen OIDs entspricht
-  [XTF-Normentscheidung 40](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-40).
+  [XTF-Normentscheidung 40](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-40).
   In den Gemeinden 2545, 2547, 2548, 2551 und 2553 traten OID-Meldungen
   bereits vor dem Abbruch am Kreisbogen auf.
 
@@ -65,7 +65,7 @@ Fehler ab.
 Das Objekt enthält drei Strukturen in einem einzigen Attribut-Element
 `Objektinformation`. Zwei davon enthalten je fünf Strukturen in einem
 einzigen `Dokumente`-Element. Auf beiden Ebenen verlangt
-[XTF-Normentscheidung 41](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-41)
+[XTF-Normentscheidung 41](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-41)
 ein eigenes Attribut-Element pro Eintrag.
 
 ## Steuerzeichen in Standortnamen
@@ -77,7 +77,7 @@ Buchstaben u. In Escape-Schreibweise sind das `Alpe Mu\u0081recc` (TID
 `1139415`) und `Bru\u0081ggboden` (TID `1139769`). ilivalidator akzeptiert
 die Lieferung. Die Nachprüfung mit der präzisierten Diagnose lokalisiert
 U+0081 an Position 8 bzw. 4. Die Ablehnung entspricht
-[XTF-Normentscheidung 42](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-42).
+[XTF-Normentscheidung 42](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-42).
 
 ## Geometrie
 
@@ -98,7 +98,7 @@ Grundnutzungen tragen unter anderem die TIDs `fbd0d145-76c6-43ea-bb83-a8e8803e61
 
 ### Waldplan 2461 und 2465
 
-Die [XTF-Normentscheidung 43](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-43)
+Die [XTF-Normentscheidung 43](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-43)
 unterscheidet die folgenden Befunde. Die Zahlen zählen Segmentpaare.
 Dieselbe Lage kann in mehreren Klassen vorkommen.
 
@@ -129,7 +129,7 @@ Segmentpaare. ilivalidator 1.15.1 akzeptierte acht Originaldateien und
 lehnte nur die Lieferung aus 2617 ab. Alle betroffenen Segmente sind
 Geraden. Die Toleranz `WITHOUT OVERLAPS > 0.001` für bestimmte
 Überschneidungen mit Kreisbögen greift hier nicht. Die Beurteilung folgt
-[XTF-Normentscheidung 43](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-43).
+[XTF-Normentscheidung 43](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-43).
 Alle Koordinaten sind in LV95 (E, N) in Metern angegeben.
 
 #### Grundnutzung im Modell 2017
@@ -224,7 +224,7 @@ Die folgende Abbildung zeigt die Originalkoordinaten im gleichen Massstab.
 Der orange Innenrand 5 spart einen Teil der Fläche innerhalb des türkisen
 Aussenrands 1 aus. Die violetten Ringe 2, 3 und 4 liegen vollständig in
 dieser Aussparung. Damit sind pro Objekt drei Innenränder unzulässig
-verschachtelt, wie in [XTF-Normentscheidung 44](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-44)
+verschachtelt, wie in [XTF-Normentscheidung 44](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-44)
 erläutert.
 
 ![Chalmbach links und Seichelbach rechts. Bei beiden Fliesstiefen umschliesst Innenrand 5 die drei getrennten Innenränder 2, 3 und 4.](images/naturgefahren-ringe.png)
@@ -305,7 +305,7 @@ Planungsobjekten und ihren Typen.
 | **Total** | **1 794** | **328 057** | **0** |
 
 Eine Gruppe fasst Anwendungen derselben Regel je Bezugsklasse und Datei
-zusammen. Mit [XTF 46](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-46)
+zusammen. Mit [XTF 46](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-46)
 blieb in den 104 Originalen keine Prüfung offen. Alle 27 367
 [BID-Fehler](#basket-verweise-in-der-nutzungsplanung) und alle 16
 Geometriebefunde blieben unverändert. In 104 Kontrollkopien wurden
@@ -372,7 +372,7 @@ null Kandidaten, null Auswertungen und null unentscheidbaren Kandidaten.
 Weil die vordefinierte Basisklasse keinen eigenen Transferdeskriptor hat,
 meldete der Validator dennoch
 `NO_VIOLATION_IN_AVAILABLE_SCOPE predefined:ILI24:METAOBJECT.NameUnique`.
-Seit [XTF 47](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-47) ist diese
+Seit [XTF 47](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-47) ist diese
 leere Menge im vollständigen Lieferbestand abschliessend geprüft.
 
 | Variante | interlis-java auf `b64eb504` | interlis-java mit XTF 47 | ilivalidator 1.15.1 |
@@ -417,7 +417,7 @@ Lieferung ebenfalls. Dieser zusätzliche Test gehört nicht zur Solothurner Stat
 **Zwei bereits abgelehnte Lieferungen.** Bei der kantonalen Nutzungsplanung
 im Publikationsmodell 2020 und bei den Wanderwegen entfiel die offene
 Prüfung `Unsupported value in VALUE_RANGE` bereits mit
-[XTF 45](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45). Im strengen Modus
+[XTF 45](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45). Im strengen Modus
 meldete die Nachprüfung auf `b64eb504` zusätzlich 24 Werte von
 `Dokumente.OffiziellerTitel` mit typografischen Anführungszeichen oder
 Gedankenstrichen sowie bei den Wanderwegen das Gradzeichen in
@@ -448,7 +448,7 @@ Ein Text zählt bei jedem Vorkommen einmal, auch wenn mehrere Zeichen abweichen.
 | Planregister | 1 | `Bezeichnung` mit `„Linde“ GB Nr. 65` |
 | **Total** | **12 060** | |
 
-Mit [XTF 45](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45) bestehen alle
+Mit [XTF 45](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45) bestehen alle
 31 Originale die Standardprüfung. Mit `--strict-charset` lehnt der Validator
 alle 31 ab. Er meldet je betroffenem Wert das erste abweichende Zeichen
 mit `TEXT_CHARACTER_OUTSIDE_REPERTOIRE`. In beiden Modi bleibt keine

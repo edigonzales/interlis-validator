@@ -272,7 +272,7 @@ interlis-validator --strict-charset --log zeichenvorrat.log daten.xtf
 Ohne diese Option akzeptiert der Validator zusätzliche Zeichen ohne
 Hinweis oder offene Prüfung. In INTERLIS 2.3 setzt er dabei einen
 entsprechenden Kontrakt voraus. `--strict-charset` prüft den
-[Zeichenvorrat gemäss XTF 45](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45).
+[Zeichenvorrat gemäss XTF 45](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45).
 
 | Version | Geprüfter Zeichenvorrat | Folge einer Abweichung |
 |---|---|---|

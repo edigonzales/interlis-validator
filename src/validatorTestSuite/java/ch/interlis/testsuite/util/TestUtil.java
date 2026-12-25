@@ -10,7 +10,7 @@ public final class TestUtil {
     private TestUtil() { }
 
     public static boolean runJob(String vendor, String xtf) {
-        if (!"interlis-java".equals(vendor)) {
+        if (!"interlis-validator".equals(vendor)) {
             throw new IllegalArgumentException("Unexpected suite vendor: " + vendor);
         }
         Path input = Path.of(xtf).toAbsolutePath().normalize();

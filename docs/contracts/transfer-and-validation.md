@@ -1,6 +1,6 @@
 # Validierungsverträge
 
-Der [Transfervertrag](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/transfer-and-validation.md) beschreibt Transferplanung und XTF. Der Compiler liefert das geprüfte Schema. Die SDK-Anleitung zeigt die [Einbettung](../usage/sdk.md).
+Der [Transfervertrag](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/transfer-and-validation.md) beschreibt Transferplanung und XTF. Der Compiler liefert das geprüfte Schema. Die SDK-Anleitung zeigt die [Einbettung](../usage/sdk.md).
 
 ## Lokale Datenvalidierung
 
@@ -68,7 +68,7 @@ ursprünglichen Werte. `ValidationOptions.withNumericRounding(false)`
 schaltet die Rundung gelieferter Werte vor der Prüfung aus. Für das
 Datensatzprofil wird dieselbe lokale Option über `DatasetOptions` gesetzt.
 
-Bei einem [unzulässigen Steuerzeichen](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-42)
+Bei einem [unzulässigen Steuerzeichen](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-42)
 enthält `TEXT_CHARACTER_NOT_ALLOWED` drei Argumente in dieser Reihenfolge:
 Unicode-Codepunkt (z. B. `U+0081`), Texttyp und Position des ersten
 unzulässigen Steuerzeichens. Die Position zählt Unicode-Codepunkte ab 1
@@ -76,7 +76,7 @@ im decodierten Wert vor einer Normalisierung. Sie ist unabhängig von der
 INTERLIS-Längenberechnung. Bei einem isolierten UTF-16-Surrogat bleibt die
 Argumentliste leer.
 
-Für den [Zeichenvorrat gemäss XTF 45](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45)
+Für den [Zeichenvorrat gemäss XTF 45](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-45)
 nimmt der Validator standardmässig eine Erweiterung an. Zusätzliche Zeichen
 lassen `VALUE_RANGE` damit nicht mehr offen. `ValidationOptions.withStrictCharset(true)`
 aktiviert die Prüfung für die lokale Sitzung und über `DatasetOptions` für
@@ -98,7 +98,7 @@ zu. Die Kennung bleibt transferlokal. Gelieferte stabile OIDs werden gegen
 ihre Domäne geprüft. Für INITIAL und UPDATE verlangt die Norm stabile Identifikatoren.
 
 Verletzt eine stabile UUID ausschliesslich die
-[Schreibweise der Domäne](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-40), erhält
+[Schreibweise der Domäne](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-40), erhält
 `INVALID_OID` das Argument `UUID_UPPERCASE`. Bei anderen Formfehlern
 bleibt die Argumentliste leer.
 
@@ -116,7 +116,7 @@ transferlokal, auch wenn das tatsächlich referenzierte Objekt durch sein
 Topic zusätzlich eine stabile OID erhält.
 
 Bei einem aufgelösten, zulässigen Basketwechsel in XTF 2.3 prüft der
-Validator die [Pflicht zur Ziel-BID](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-38).
+Validator die [Pflicht zur Ziel-BID](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-38).
 Fehlt sie, trägt `REFERENCE_TARGET_BASKET` nach der bisherigen Ordnungsnummer
 des Zielobjekts das zweite Argument `MISSING_TARGET_BID`. Bei falscher
 Ziel-BID oder unzulässigem Basketwechsel bleibt es beim ersten Argument.
@@ -129,7 +129,7 @@ am Objekt oder Basket bleibt die Anzahl eines ausgelassenen Attributs
 offen (`MISSING_RUNTIME_CONTEXT`). Ausschlaggebend ist die Vollständigkeit
 des jeweiligen Besitzers. Fehlende Referenzziele, blockierte Werte und
 undefinierte Pfadpräfixe behalten ihren Status. Die
-[Normentscheidung](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#leere-struktursammlungen-zählen)
+[Normentscheidung](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#leere-struktursammlungen-zählen)
 ändert weder die Transferwerte noch die öffentliche Java-API 0.23.
 
 `PASSED_CHECKED_SCOPE` bedeutet, dass die ausgeführten Regeln keinen Verstoss
@@ -144,16 +144,16 @@ Bei `WITHOUT OVERLAPS` erlaubt die JTS-Engine für INTERLIS 2.3 und 2.4
 Kontakte an gemeinsamen Segmentendpunkten eines Linienzugs. Der Punkt
 muss in beiden Durchgängen als Stützpunkt vorliegen. Für Schnitte im
 Segmentinneren gilt die bestehende Prüfung einschliesslich der Toleranz
-für bestimmte Bogenüberschneidungen. Für [gemeinsame Flächenränder](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-43)
+für bestimmte Bogenüberschneidungen. Für [gemeinsame Flächenränder](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-43)
 gilt die Modellauflösung nicht als Fangtoleranz. Bei
 `GEOMETRY_SELF_INTERSECTION`, `GEOMETRY_BOUNDARY_MISMATCH` und
 `GEOMETRY_HOLE_OUTSIDE_SHELL` verwendet
 die Diagnose die konkrete Erklärung des Geometriebefunds, sofern diese
 mit einem räumlichen Nachweis vorliegt. Bei
-[verschachtelten Innenrändern](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-44) zeigt
+[verschachtelten Innenrändern](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-44) zeigt
 `contained-boundary` einen Punkt auf dem eingeschlossenen Ring.
 `outside-boundary` bezeichnet dagegen einen Punkt ausserhalb des Aussenrands.
-Die [Normauslegung](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#gemeinsame-segmentendpunkte-bei-linienzügen)
+Die [Normauslegung](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#gemeinsame-segmentendpunkte-bei-linienzügen)
 dokumentiert die Kompatibilitätsentscheidung.
 
 Die Funktionen `INTERLIS_ext.areAreas2` und `INTERLIS_ext.areAreas3` des
@@ -384,7 +384,7 @@ ein räumlicher Endpunktindex aufgebaut. Der zweite Durchgang umfasst
 auch Segmente mit exakten Treffern. Nur so bleibt eine andere gemeinsame
 Referenz innerhalb der Toleranz auffindbar. Bei `covers` genügt die
 exakte Zugehörigkeit jedes Segments zu irgendeiner Referenz.
-[Vergleichsregeln und Grenzwerte](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#punkt--und-grenzvergleiche-in-dmav)
+[Vergleichsregeln und Grenzwerte](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#punkt--und-grenzvergleiche-in-dmav)
 gelten für beide Topologieversionen. Fehlende oder numerisch unentscheidbare
 Geometrieauswertungen ergeben keine fachliche Verletzung.
 
@@ -408,7 +408,7 @@ Intervallrechnung an Bögen. Unentscheidbare Ergebnisse bleiben offen.
 
 ## CSV als Transferadapter
 
-Die Regeln des [CSV-Readers](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/transfer-and-validation.md#csv-als-transferadapter) gelten auch für Referenzdaten.
+Die Regeln des [CSV-Readers](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/transfer-and-validation.md#csv-als-transferadapter) gelten auch für Referenzdaten.
 
 Der [Host](../usage/validator.md#csv-referenzdaten) öffnet lokale Dateien
 oder explizit freigegebene HTTP-Ressourcen. `ResourceResolver` publiziert
@@ -426,7 +426,7 @@ Reader-, Sitzungs- und Pluginvertrag bleibt erhalten. Konfigurationsfehler
 erhalten Code 2, fehlende Dateien und Ressourcenfehler Code 3, Abbruch Code 4.
 Das lokale `DatasetIdx16`-Verzeichnis ist unabhängig von der Modellauflösung.
 Der Host wählt anhand des XTF-2.3-Headers eines der beiden unveränderten
-[Modelle](https://github.com/edigonzales/interlis-java/blob/main/docs/development/testing.md#datasetidx16). Er bereitet den
+[Modelle](https://github.com/edigonzales/interlis-compiler/blob/main/docs/development/testing.md#datasetidx16). Er bereitet den
 unveränderlichen Transferplan mit den gebundenen Klassen und Attributen
 beim ersten Zugriff je Modellversion und Klassenlader vor. Nur erfolgreiche
 Vorbereitungen werden geteilt. Ohne Katalog entsteht kein Plan.
@@ -601,9 +601,9 @@ Objektmenge über die konkreten Unterklassen bestimmen, auch wenn die
 Basisklasse keinen eigenen Transferdeskriptor hat. Für eine anwendbare
 Regel mit vollständiger, leerer Objektmenge meldet `DatasetRuleCoverage`
 `SATISFIED` mit null Kandidaten und Auswertungen. Ohne anwendbaren
-Prüfbereich bleibt es bei `NOT_APPLICABLE` (siehe [XTF 47](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-47)).
+Prüfbereich bleibt es bei `NOT_APPLICABLE` (siehe [XTF 47](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-47)).
 
-Bei Beziehungen gilt [XTF 46](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-46).
+Bei Beziehungen gilt [XTF 46](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-46).
 Ein unbestimmtes Ziel schränkt die Zählung für die betroffenen Rollen und
 Teilnehmer ein. Nachweisbare Überschreitungen und erfüllte Mindestzahlen
 ohne Obergrenze bleiben entscheidbar. Für offene Beziehungsprüfungen in

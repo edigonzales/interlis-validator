@@ -259,7 +259,7 @@ final class ValidatorTestSuiteAdapterTest {
     private int runOriginalTests(String filter, Path output, Path baseline) throws Exception {
         var suite = Path.of(System.getProperty("suite.directory"));
         var javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java");
-        var process = new ProcessBuilder(javaExecutable.toString(), "-Dvendor=interlis-java", "-Dsuite.validator=" + System.getProperty("suite.validator"), "-cp",
+        var process = new ProcessBuilder(javaExecutable.toString(), "-Dvendor=interlis-validator", "-Dsuite.validator=" + System.getProperty("suite.validator"), "-cp",
                 System.getProperty("suite.classpath"), ValidatorTestSuiteRunner.class.getName(),
                 System.getProperty("suite.classes"), filter, output.toString(), baseline.toString())
                 .directory(suite.resolve("routine").toFile())

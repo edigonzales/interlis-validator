@@ -6,7 +6,7 @@ Die öffentlichen Snapshots kommen von SOGEO. `interlisVersion` wählt den Compi
 ```sh
 ./gradlew --refresh-dependencies check packageTest :interlis-validator-bindist:validatorZip
 ./gradlew :interlis-validator-cli:test --tests '*ValidationModelTest'
-./gradlew --include-build ../interlis-java check packageTest
+./gradlew --include-build ../interlis-compiler check packageTest
 ```
 
 - `check` führt die Modultests ohne externe Testsuite aus. `--tests` grenzt einen JUnit-Lauf ein.
@@ -26,7 +26,7 @@ Linux und Windows testen die Anwendung und das SDK. Linux prüft zusätzlich die
 
 Die Klasse `GebaeudeRegister` darf den Namen ihres Topics tragen.
 Der Compiler akzeptiert diese Modellierung in 2.3 und 2.4 gemäss
-[Entscheidung 09](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#decision-09).
+[Entscheidung 09](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#decision-09).
 Gradle kompiliert die unveränderten Originaltests zusammen mit dem
 Validatoradapter. Die Suite prüft INTERLIS 2.3 und XTF 2.3 über den Launcher aus
 der mit `installDist` gebauten Installation. Bei `RHE.T05a/b` und `RSU.T17a/d` übergibt
@@ -46,7 +46,7 @@ Am Upstream-Stand `f307111` bestehen 222 von 223 Originaltests.
 `RPO.T02a/b` prüfen unzulässige Überlagerungen und Schnitte im
 Segmentinneren. Bei `RPO.T02c` ist die Kreuzung zulässig, weil beide
 Durchgänge dort einen Segmentendpunkt haben. Die
-[Normauslegung](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#gemeinsame-segmentendpunkte-bei-linienzügen)
+[Normauslegung](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#gemeinsame-segmentendpunkte-bei-linienzügen)
 dokumentiert diese Kompatibilitätsregel.
 
 `RSU.T18a–e` prüfen `INTERLIS_ext.areAreas2` pro Objekt und `RSU.T19a–e`

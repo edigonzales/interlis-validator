@@ -1,8 +1,8 @@
 # Architektur
 
-Der Validator verwendet die Maven-Snapshots des [Compiler-SDK](https://github.com/edigonzales/interlis-java).
+Der Validator verwendet die Maven-Snapshots des [Compiler-SDK](https://github.com/edigonzales/interlis-compiler).
 Compiler, Workspace, Repository, Modell, Transfer, XTF und CSV bleiben dort.
-Der [Importstand](https://github.com/edigonzales/interlis-java/tree/69c182611ecbf3d35587af2b6411391941f40d35)
+Der [Importstand](https://github.com/edigonzales/interlis-compiler/tree/69c182611ecbf3d35587af2b6411391941f40d35)
 enthält die frühere Historie. JPMS-Namen, Maven-Koordinaten und die öffentliche Java-API 0.23 bleiben erhalten.
 
 | Projekt | Direkte Abhängigkeiten | Aufgabe |

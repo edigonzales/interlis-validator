@@ -31,7 +31,7 @@ beide JVMs `Java heap space`. Unser Prozess liefert dabei keinen JSON-Bericht.
 [2541.ch.so.agi.dmav.relational.fixpunkteavkategorie3.xtf](https://data.geo.so.ch/files/2541.ch.so.agi.dmav.relational.fixpunkteavkategorie3.xtf)
 blieb auch bei zeitversetzten Wiederholungen mit HTTP 500 unerreichbar.
 Es gab keinen Timeout. Details stehen in den [Datenbefunden](validator-data-findings.md)
-und [Compilerbefunden](https://github.com/edigonzales/interlis-java/blob/main/docs/development/compiler-model-findings.md#solothurner-xtf-vergleich-vom-19-dezember-2026).
+und [Compilerbefunden](https://github.com/edigonzales/interlis-compiler/blob/main/docs/development/compiler-model-findings.md#solothurner-xtf-vergleich-vom-19-dezember-2026).
 
 ## Einzelmessung
 

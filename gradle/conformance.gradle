@@ -65,7 +65,7 @@ def validatorLauncher = validator.map {
         systemProperty 'repo.root', projectDir.absolutePath
         if (originals) {
             timeout = java.time.Duration.ofMinutes(20)
-            systemProperty 'vendor', 'interlis-java'
+            systemProperty 'vendor', 'interlis-validator'
             systemProperty 'suite.filter', providers.gradleProperty('validatorTestSuiteFilter').getOrElse('.*')
             systemProperty 'suite.deviations', deviations.absolutePath
             systemProperty 'suite.output', output.get().asFile.absolutePath

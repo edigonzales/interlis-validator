@@ -33,7 +33,7 @@ Speicher. Für gefrorene Eingaben setze `VALIDATOR_BENCHMARK_INPUTS`
 und `VALIDATOR_BENCHMARK_AREA_INPUTS` auf die jeweiligen Wurzeln mit ihrem
 danebenliegenden `.sha256`-Manifest. Der vollständige FFF-Fall
 `fff-ag-complete` benötigt die Volllieferung in der AREA-Eingabewurzel.
-Seit [XTF 47](https://github.com/edigonzales/interlis-java/blob/main/docs/contracts/norm-decisions.md#xtf-decision-47) wird für
+Seit [XTF 47](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md#xtf-decision-47) wird für
 alle 19 123 Objekte `passed` ohne offene Prüfung erwartet.
 `VALIDATOR_BENCHMARK_REFERENCE_INPUTS` kann auf den konkreten Ordner mit
 `sector-east.xtf`, `sector-west.xtf` und `models/` in einer bereits
