@@ -271,6 +271,7 @@ final class ValidatorCommand {
                 if (!rules.separate) rules.verify();
                 output.phase = "validation";
                 report = run.finish(token);
+                output.unavailableSources.addAll(run.unavailableSources());
             } finally {
                 if (publish || rules.separate) output.findings(run.findings());
                 else if (output.logs != null) output.logs.discardFindings(options, cwd, output.scope);

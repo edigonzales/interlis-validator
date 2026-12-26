@@ -32,6 +32,11 @@ import java.util.Set;
 public final class DatasetValidationSession implements AutoCloseable {
     private enum State { OPEN, READING, SEALED, FINISHED, FAILED, CLOSED }
 
+    private List<String> unavailableSources = List.of();
+
+    /** Source labels reported by dataset functions during a completed validation. */
+    public List<String> unavailableSources() { return unavailableSources; }
+
     private final ValidationPlan plan;
     private boolean completeDelivery = true;
     private final DatasetOptions options;
@@ -375,6 +380,7 @@ public final class DatasetValidationSession implements AutoCloseable {
             cancellation.throwIfCancellationRequested();
             inputs.clear();
             primaryTopics.clear();
+            unavailableSources = List.copyOf(context.unavailableSources);
             state = State.FINISHED;
             return report;
         } catch (RuntimeException failure) {

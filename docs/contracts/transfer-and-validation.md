@@ -640,3 +640,12 @@ Der Bericht nennt den vereinbarten Lieferumfang. Die Modellroots bestimmen
 die Prüfsubjekte in den Primäreingaben. Referenzeingaben liefern Ziele und Zeugen
 und zählen nicht zur primären SET-Population. Reader und Validator müssen mit
 derselben unveränderlichen Schemainstanz geplant sein.
+
+## Externe Quellen von Datensatzfunktionen
+
+Die additive SDK-Erweiterung zu 0.23 erlaubt Funktionen mit Datensatzzugriff,
+über `FunctionContext.unavailableSource` eine nicht verfügbare Quelle zu melden.
+Die Regel bleibt mit `MISSING_RUNTIME_CONTEXT` offen. Nach `finish` liefert
+`DatasetValidationSession.unavailableSources()` die öffentlichen Quellennamen
+je Sitzung ohne Duplikate. Die CLI meldet sie unter `unavailableSources`.
+Leere Resultate, ungültige Daten und Abbruch behalten ihre bisherige Bedeutung.

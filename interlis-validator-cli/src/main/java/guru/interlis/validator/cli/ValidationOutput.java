@@ -261,7 +261,7 @@ final class ValidationOutput {
         if (validationScope != null) result.addProperty("validationScope", validationScope);
         if (!unavailableSources.isEmpty()) {
             result.add("unavailableSources", array(unavailableSources));
-            if (!json) err.println("No fresh offline copy for " + unavailableSources);
+            if (!json) err.println("Unavailable data sources: " + unavailableSources);
         }
         if (currentModel != null) result.addProperty("currentModel", currentModel);
         if (!sessions.isEmpty()) result.add("modelResults", sessions);

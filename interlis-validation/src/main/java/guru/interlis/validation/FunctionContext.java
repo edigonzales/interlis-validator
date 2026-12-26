@@ -55,6 +55,18 @@ public final class FunctionContext {
                 java.util.Objects.requireNonNull(type), java.util.Objects.requireNonNull(factory));
     }
 
+    /**
+     * Leaves this evaluation open because a required external source is unavailable.
+     * Supply a short public source label without credentials. Only for dataset functions.
+     * Do not use for empty query results, invalid data or cancellation.
+     */
+    public TransferValue unavailableSource(String source) {
+        checkpoint();
+        if (!call.dataset() || source.isBlank()) throw new IllegalArgumentException("Expected dataset function and source");
+        frame.session().orElseThrow().unavailableSources.add(source);
+        throw new Unavailable(EvaluationResult.MissingContext.DATASET_REFERENCE);
+    }
+
     TransferValue.Reference reference;
     DatasetPathContext referenceOrigin;
 

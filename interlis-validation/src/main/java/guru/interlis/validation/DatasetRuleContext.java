@@ -35,6 +35,7 @@ import java.util.function.Predicate;
 
 final class DatasetRuleContext {
     final ValidationPlan plan;
+    final Set<String> unavailableSources = new java.util.LinkedHashSet<>();
     final DatasetFunctions functions = new DatasetFunctions();
     final ValidationTable keys;
     final ValidationTable temporary;
