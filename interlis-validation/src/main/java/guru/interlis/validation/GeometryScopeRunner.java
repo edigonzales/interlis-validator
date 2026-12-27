@@ -75,7 +75,7 @@ final class GeometryScopeRunner {
                 }
 
                 @Override public boolean complete() {
-                    return dataset.geometryPopulationClosed() && !missing[0] && counts[1] == 0;
+                    return dataset.deliveryComplete() && !missing[0] && counts[1] == 0;
                 }
             };
             var check = engine.map(value -> value.checkCoverage(source, GeometryEngine.CoveragePurpose.AREA,

@@ -221,6 +221,21 @@ class ValidationModelTest {
     }
 
     @Test
+    void namesMissingParametersInLocalClassConstraints(@TempDir Path temp) throws Exception {
+        var points = Files.readString(EXAMPLE.resolve("Points.ili"))
+                .replace("TOPIC Survey =", "PARAMETER minimum: 0 .. 100; TOPIC Survey =")
+                .replace("END Point;", "MANDATORY CONSTRAINT Limit: height >= PARAMETER minimum; END Point;");
+        Files.writeString(temp.resolve("Points.ili"), points);
+        Files.copy(EXAMPLE.resolve("points.xtf"), temp.resolve("points.xtf"));
+        var missing = run(temp, 5, "--repository", temp.toString(), "points.xtf");
+        var reasons = missing.getAsJsonArray("contextMessages");
+        assertEquals(1, reasons.size());
+        assertEquals("Required runtime parameter missing: Points.minimum", reasons.get(0).getAsString());
+        var bound = run(temp, 0, "--repository", temp.toString(), "--parameter", "Points.minimum=0", "points.xtf");
+        assertFalse(bound.has("contextMessages"));
+    }
+
+    @Test
     void bindsModelParametersInTheSelectedSchemaAndRejectsInvalidValues(@TempDir Path temp) throws Exception {
         Files.writeString(temp.resolve("Limits.ili"), """
                 INTERLIS 2.4;
@@ -244,10 +259,22 @@ class ValidationModelTest {
         var args = List.of("--repository", temp.toString(), "--repository", EXAMPLE.toString(), "--validation-model", "Limits", "points.xtf");
         var missing = run(EXAMPLE, 5, args.toArray(String[]::new));
         assertTrue(missing.getAsJsonArray("unchecked").get(0).getAsString().contains("MISSING_RUNTIME_CONTEXT"));
+        var reason = "Required runtime parameter missing: Limits.enabled";
+        assertTrue(missing.getAsJsonArray("contextMessages").contains(new com.google.gson.JsonPrimitive(reason)), missing::toString);
+        var log = temp.resolve("validation.log");
+        var options = new java.util.ArrayList<>(List.of("--offline", "--log", log.toString()));
+        options.addAll(args);
+        var console = new StringWriter();
+        var writer = new PrintWriter(console);
+        assertEquals(5, ValidatorCommand.run(options, EXAMPLE, writer, writer, CancellationToken.none()));
+        assertTrue(console.toString().contains(reason), console::toString);
+        assertTrue(Files.readString(log).contains(reason));
         var bound = new java.util.ArrayList<>(args);
         bound.addAll(List.of("--parameter", "Limits.minimum=1", "--parameter", "Limits.label=a=b",
                 "--parameter", "Limits.enabled=true"));
-        assertViolation(run(EXAMPLE, 1, bound.toArray(String[]::new)), "Limit", "b");
+        var checked = run(EXAMPLE, 1, bound.toArray(String[]::new));
+        assertFalse(checked.has("contextMessages"));
+        assertViolation(checked, "Limit", "b");
         for (var invalid : List.of("Limits.minimum=101", "Limits.minimum=1.5", "Limits.minimum=x",
                 "Limits.unknown=x", "Limits.label=abcdef", "Limits.enabled=1", "Limits.label", "Points.Survey=x")) {
             var bad = new java.util.ArrayList<>(args);

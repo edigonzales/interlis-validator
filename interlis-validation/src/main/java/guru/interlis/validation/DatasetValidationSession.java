@@ -32,6 +32,17 @@ import java.util.Set;
 public final class DatasetValidationSession implements AutoCloseable {
     private enum State { OPEN, READING, SEALED, FINISHED, FAILED, CLOSED }
 
+    /** A named requirement encountered during dataset evaluation. Labels contain no data values. */
+    public record MissingRequirement(Kind kind, String name) {
+        /** The type of input needed to complete a check. */
+        public enum Kind { REFERENCE_DATASET, RUNTIME_PARAMETER, ATTRIBUTE }
+    }
+
+    private List<MissingRequirement> missingRequirements = List.of();
+
+    /** Distinct missing requirements in encounter order after finish, local to this session. */
+    public List<MissingRequirement> missingRequirements() { return missingRequirements; }
+
     private List<String> unavailableSources = List.of();
 
     /** Source labels reported by dataset functions during a completed validation. */
@@ -380,6 +391,8 @@ public final class DatasetValidationSession implements AutoCloseable {
             cancellation.throwIfCancellationRequested();
             inputs.clear();
             primaryTopics.clear();
+            local.missingRequirements.addAll(context.missingRequirements);
+            missingRequirements = List.copyOf(local.missingRequirements);
             unavailableSources = List.copyOf(context.unavailableSources);
             state = State.FINISHED;
             return report;

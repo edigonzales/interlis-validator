@@ -152,7 +152,8 @@ final class ValidationLogs implements ValidationDiagnosticSink, AutoCloseable {
         finish(result, violations, null, null);
     }
 
-    void report(JsonObject result, long violations, long objects, List<String> gaps) {
+    void report(JsonObject result, long violations, long objects, List<String> gaps, Iterable<String> reasons) {
+        for (var reason : reasons) event("Warning", reason, null, new JsonObject());
         for (var gap : gaps) event("Warning", "Unchecked: " + gap, null, new JsonObject());
         finish(result, violations, objects, gaps.size());
     }

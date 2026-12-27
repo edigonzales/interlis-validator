@@ -78,6 +78,30 @@ class FunctionBindingTest {
     }
 
     @Test
+    void unavailableAttributeLeavesTheSourceAvailable() {
+        var plan = plan(new ValidationFunction() {
+            public boolean requiresDataset() { return true; }
+            public TransferValue evaluate(List<TransferValue> args, FunctionContext context, CancellationToken token) {
+                return context.unavailableAttribute("register.status");
+            }
+        });
+        var item = singleField(plan, "Item", new TransferValue.Text("x"));
+        var token = CancellationToken.none();
+        try (var storage = new InMemoryValidationStorage();
+             var session = DatasetValidator.session(plan, DatasetOptions.defaults(), storage);
+             var reader = neutralReader(plan, "data", item, item)) {
+            session.readInput(new InputDescriptor(new InputId("primary"), InputRole.PRIMARY), reader, token);
+            var report = session.finish(token);
+            assertTrue(session.unavailableSources().isEmpty());
+            assertEquals(List.of(new DatasetValidationSession.MissingRequirement(
+                    DatasetValidationSession.MissingRequirement.Kind.ATTRIBUTE, "register.status")),
+                    session.missingRequirements());
+            assertEquals(ValidationCoverage.ConstraintStatus.MISSING_RUNTIME_CONTEXT,
+                    report.coverage().constraints().getFirst().status());
+        }
+    }
+
+    @Test
     void invokesHostPredicatesInUniqueRuleOrder() {
         var calls = new ArrayList<String>();
         var plan = plan("""

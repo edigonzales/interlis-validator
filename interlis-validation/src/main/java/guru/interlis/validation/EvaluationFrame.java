@@ -15,7 +15,7 @@ record EvaluationFrame(ValidationPlan plan, TransferValue current, boolean parti
                OptionalLong objectCount, CancellationToken cancellation, Set<Derivation> activeDerivations,
                        Optional<DatasetPathContext> dataset, List<TransferValue.Structured> parents,
                        PopulationScope populations, Optional<ViewRow> row,
-                       Optional<LocalGeometryContext> localGeometry) {
+                       Optional<LocalContext> localContext) {
     EvaluationFrame(ValidationPlan plan, TransferValue current, boolean partial, Runnable visit,
                     OptionalLong count, CancellationToken cancellation) {
         this(plan, current, partial, visit, count, cancellation, Set.of(), Optional.empty(), List.of(), null, Optional.empty(), Optional.empty());
@@ -35,14 +35,14 @@ record EvaluationFrame(ValidationPlan plan, TransferValue current, boolean parti
     }
 
     EvaluationFrame withCurrent(TransferValue value) {
-        return new EvaluationFrame(plan, value, partial, visit, objectCount, cancellation, activeDerivations, dataset, parents, populations, row, localGeometry);
+        return new EvaluationFrame(plan, value, partial, visit, objectCount, cancellation, activeDerivations, dataset, parents, populations, row, localContext);
     }
 
     EvaluationFrame descend(TransferValue.Structured parent, TransferValue value) {
         var ancestry = new ArrayList<>(parents);
         ancestry.add(parent);
         return new EvaluationFrame(plan, value, partial, visit, objectCount, cancellation,
-                activeDerivations, dataset, ancestry, populations, row, localGeometry);
+                activeDerivations, dataset, ancestry, populations, row, localContext);
     }
 
     EvaluationFrame ascend() {
@@ -50,19 +50,19 @@ record EvaluationFrame(ValidationPlan plan, TransferValue current, boolean parti
             return this;
         }
         return new EvaluationFrame(plan, parents.getLast(), partial, visit, objectCount, cancellation,
-                activeDerivations, dataset, parents.subList(0, parents.size() - 1), populations, row, localGeometry);
+                activeDerivations, dataset, parents.subList(0, parents.size() - 1), populations, row, localContext);
     }
 
     EvaluationFrame withDataset(DatasetPathContext context) {
         return new EvaluationFrame(plan, current, context.occurrence().partial(), visit, objectCount, cancellation,
-                activeDerivations, Optional.of(context), List.of(), populations, row, localGeometry);
+                activeDerivations, Optional.of(context), List.of(), populations, row, localContext);
     }
 
     EvaluationFrame forBase(ViewRow.Base base) {
         var context = dataset.map(path -> new DatasetPathContext(path.dataset(), base.origin()));
         return new EvaluationFrame(plan, base.value(), base.origin().partial(), visit,
                 base.row().map(ViewRow::groupSize).orElse(OptionalLong.empty()), cancellation,
-                activeDerivations, context, base.parents(), populations, base.row(), localGeometry);
+                activeDerivations, context, base.parents(), populations, base.row(), localContext);
     }
 
     record PopulationScope(DatasetRuleContext dataset,
@@ -79,36 +79,45 @@ record EvaluationFrame(ValidationPlan plan, TransferValue current, boolean parti
     EvaluationFrame withPopulations(DatasetRuleContext scope,
                                     java.util.function.BiFunction<guru.interlis.model.ObjectArgumentType, Boolean, RuntimeObjectSet> sets) {
         return new EvaluationFrame(plan, current, partial, visit, objectCount, cancellation,
-                activeDerivations, dataset, parents, new PopulationScope(scope, sets), row, localGeometry);
+                activeDerivations, dataset, parents, new PopulationScope(scope, sets), row, localContext);
     }
 
     EvaluationFrame withParents(List<TransferValue.Structured> ancestry) {
         return new EvaluationFrame(plan, current, partial, visit, objectCount, cancellation, activeDerivations,
-                dataset, ancestry, populations, row, localGeometry);
+                dataset, ancestry, populations, row, localContext);
     }
 
-    EvaluationFrame withLocalGeometry(DataLocation location, java.util.Map<SymbolId, SymbolId> domains) {
+    EvaluationFrame withLocalContext(DataLocation location, java.util.Map<SymbolId, SymbolId> domains,
+                                     Set<DatasetValidationSession.MissingRequirement> missing) {
         return new EvaluationFrame(plan, current, partial, visit, objectCount, cancellation, activeDerivations,
-                dataset, parents, populations, row, Optional.of(new LocalGeometryContext(location, domains)));
+                dataset, parents, populations, row, Optional.of(new LocalContext(location, domains, missing)));
     }
 
     java.util.Map<SymbolId, SymbolId> domains() {
         return dataset.map(DatasetPathContext::domains)
-                .or(() -> localGeometry.map(LocalGeometryContext::domains)).orElseGet(java.util.Map::of);
+                .or(() -> localContext.map(LocalContext::domains)).orElseGet(java.util.Map::of);
     }
 
     DataLocation geometryLocation(List<DataLocation.Step> path) {
         if (dataset.isPresent()) {
             return dataset.orElseThrow().occurrence().location(path);
         }
-        var root = localGeometry.map(LocalGeometryContext::location).orElseGet(() ->
+        var root = localContext.map(LocalContext::location).orElseGet(() ->
                 new DataLocation(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of()));
         var combined = new ArrayList<>(root.path());
         combined.addAll(path);
         return new DataLocation(root.source(), root.basket(), root.tid(), root.oid(), root.objectType(), combined);
     }
 
-    record LocalGeometryContext(DataLocation location, java.util.Map<SymbolId, SymbolId> domains) { }
+    record LocalContext(DataLocation location, java.util.Map<SymbolId, SymbolId> domains,
+                        Set<DatasetValidationSession.MissingRequirement> missing) { }
+
+    void missingParameter(guru.interlis.model.SymbolRef id) {
+        var requirement = new DatasetValidationSession.MissingRequirement(
+                DatasetValidationSession.MissingRequirement.Kind.RUNTIME_PARAMETER, plan.declarationName(id).toString());
+        session().ifPresentOrElse(data -> data.missingRequirements.add(requirement),
+                () -> localContext.ifPresent(local -> local.missing().add(requirement)));
+    }
 
     boolean evaluating(SymbolId attribute) {
         return !activeDerivations.isEmpty() && activeDerivations.stream().anyMatch(key -> key.attribute().equals(attribute)
@@ -127,7 +136,7 @@ record EvaluationFrame(ValidationPlan plan, TransferValue current, boolean parti
             entered = new HashSet<>(activeDerivations);
             entered.add(key);
         }
-        return new EvaluationFrame(plan, current, partial, visit, objectCount, cancellation, entered, dataset, parents, populations, row, localGeometry);
+        return new EvaluationFrame(plan, current, partial, visit, objectCount, cancellation, entered, dataset, parents, populations, row, localContext);
     }
 
     EvaluationFrame {

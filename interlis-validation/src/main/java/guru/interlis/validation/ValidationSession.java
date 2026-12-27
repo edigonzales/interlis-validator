@@ -64,6 +64,7 @@ import static guru.interlis.validation.ValidationReport.Result.PASSED_CHECKED_SC
 public final class ValidationSession implements AutoCloseable {
     private enum State { BEFORE_TRANSFER, BETWEEN_BASKETS, IN_BASKET, AFTER_END, FINISHED, FAILED, CLOSED }
 
+    final java.util.Set<DatasetValidationSession.MissingRequirement> missingRequirements = new java.util.LinkedHashSet<>();
     private final ValidationPlan plan;
     private final ValidationOptions options;
     private final RelationProjector relations;
@@ -494,7 +495,7 @@ public final class ValidationSession implements AutoCloseable {
         var path = pending.path();
         var frame = new EvaluationFrame(plan, pending.container(), partial, objectContext::checkCancellation,
                 java.util.OptionalLong.empty(), objectContext.cancellation).withParents(pending.ancestors())
-                .withLocalGeometry(location(object, ValuePath.steps(path.parent())), basket.domains());
+                .withLocalContext(location(object, ValuePath.steps(path.parent())), basket.domains(), missingRequirements);
         var result = DerivedValueResolver.resolve(field.slot().attribute(), frame);
         var computed = checkDerivation(pending, result, effectiveType(rules, basket), partial,
                 location(object, ValuePath.steps(path)));
@@ -720,7 +721,7 @@ public final class ValidationSession implements AutoCloseable {
         }
         var result = plan.expression(expression).evaluate(new EvaluationFrame(plan, current, partial, objectContext::checkCancellation,
                 java.util.OptionalLong.empty(), objectContext.cancellation)
-                .withLocalGeometry(location(root, ValuePath.steps(path)), context.domains()));
+                .withLocalContext(location(root, ValuePath.steps(path)), context.domains(), missingRequirements));
         recordConstraint(root, owner, slot, declaration, path, result, null);
     }
 

@@ -34,6 +34,7 @@ final class ValidationOutput {
     String validationScope;
     ReferenceResources resources;
     final List<ReferenceDataResolver.Selection> selections = new ArrayList<>();
+    private final java.util.Set<String> contextMessages = new java.util.LinkedHashSet<>();
     private final List<String> gaps = new ArrayList<>();
     private final JsonArray views = new JsonArray();
     private final JsonArray sessions = new JsonArray();
@@ -175,7 +176,23 @@ final class ValidationOutput {
                 provisional.detectedDiagnostics() + next.detectedDiagnostics(), examples);
     }
 
-    void completed(ValidationReport report, List<String> unchecked, ValidationPlan plan, int missing) {
+    void completed(ValidationReport report, List<String> unchecked, ValidationPlan plan, int missing,
+                   List<DatasetValidationSession.MissingRequirement> requirements) {
+        var reasons = new java.util.LinkedHashSet<String>();
+        for (var source : unavailableSources.subList(missing, unavailableSources.size())) {
+            reasons.add("Required data source unavailable: " + source);
+        }
+        if (!unchecked.isEmpty()) {
+            for (var requirement : requirements) {
+                String prefix = switch (requirement.kind()) {
+                    case REFERENCE_DATASET -> "Required reference dataset unavailable: ";
+                    case RUNTIME_PARAMETER -> "Required runtime parameter missing: ";
+                    case ATTRIBUTE -> "Required attribute unavailable: ";
+                };
+                reasons.add(prefix + requirement.name());
+            }
+        }
+        contextMessages.addAll(reasons);
         objects += report.inspectedObjects();
         for (var gap : unchecked) gaps.add(currentModel == null ? gap : currentModel + ": " + gap);
         if (currentModel != null) {
@@ -186,6 +203,7 @@ final class ValidationOutput {
             session.addProperty("diagnostics", report.detectedDiagnostics());
             if (!selections.isEmpty()) session.add("mappedReferences", array(selections.getLast().files()));
             session.add("unavailableSources", array(unavailableSources.subList(missing, unavailableSources.size())));
+            if (!reasons.isEmpty()) session.add("contextMessages", array(reasons));
             session.add("unchecked", array(unchecked));
             session.addProperty("exitCode", report.detectedViolations() > 0 ? 1 :
                     unchecked.isEmpty() && missing == unavailableSources.size() ? 0 : 5);
@@ -213,7 +231,9 @@ final class ValidationOutput {
         var report = provisional;
         int code = report.detectedViolations() > 0 ? 1 : gaps.isEmpty() && unavailableSources.isEmpty() ? 0 : 5;
         var result = base(code, "validation", true);
-        if (logs != null) logs.report(result, report.detectedViolations(), objects, gaps);
+        if (!contextMessages.isEmpty()) result.add("contextMessages", array(contextMessages));
+        if (!json) contextMessages.forEach(err::println);
+        if (logs != null) logs.report(result, report.detectedViolations(), objects, gaps, contextMessages);
         var diagnostics = new JsonArray();
         for (var diagnostic : report.examples()) {
             if (json) diagnostics.add(jsonDiagnostic(diagnostic, graph, this.messages.apply(diagnostic)));
@@ -261,7 +281,6 @@ final class ValidationOutput {
         if (validationScope != null) result.addProperty("validationScope", validationScope);
         if (!unavailableSources.isEmpty()) {
             result.add("unavailableSources", array(unavailableSources));
-            if (!json) err.println("Unavailable data sources: " + unavailableSources);
         }
         if (currentModel != null) result.addProperty("currentModel", currentModel);
         if (!sessions.isEmpty()) result.add("modelResults", sessions);

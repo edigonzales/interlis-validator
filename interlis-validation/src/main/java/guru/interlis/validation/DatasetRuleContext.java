@@ -35,6 +35,7 @@ import java.util.function.Predicate;
 
 final class DatasetRuleContext {
     final ValidationPlan plan;
+    final Set<DatasetValidationSession.MissingRequirement> missingRequirements = new java.util.LinkedHashSet<>();
     final Set<String> unavailableSources = new java.util.LinkedHashSet<>();
     final DatasetFunctions functions = new DatasetFunctions();
     final ValidationTable keys;
@@ -100,7 +101,7 @@ final class DatasetRuleContext {
         return false;
     }
 
-    boolean geometryPopulationClosed() {
+    boolean deliveryComplete() {
         return closedDelivery;
     }
 

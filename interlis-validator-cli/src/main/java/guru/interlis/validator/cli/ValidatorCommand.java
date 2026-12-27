@@ -222,6 +222,7 @@ final class ValidatorCommand {
         var dataset = new DatasetOptions(local, output.scope);
         var coverage = new ActiveCoverage(plan, rules);
         ValidationReport report;
+        List<DatasetValidationSession.MissingRequirement> requirements;
         output.phase = "storage";
         try (var storage = openStorage(options, cwd);
              var run = output.logs == null ? DatasetValidator.session(plan, dataset, storage)
@@ -272,6 +273,7 @@ final class ValidatorCommand {
                 output.phase = "validation";
                 report = run.finish(token);
                 output.unavailableSources.addAll(run.unavailableSources());
+                requirements = run.missingRequirements();
             } finally {
                 if (publish || rules.separate) output.findings(run.findings());
                 else if (output.logs != null) output.logs.discardFindings(options, cwd, output.scope);
@@ -280,7 +282,7 @@ final class ValidatorCommand {
         }
         token.throwIfCancellationRequested();
         output.phase = "validation";
-        output.completed(report, coverage.gaps(report.coverage(), output.scope), plan, missing);
+        output.completed(report, coverage.gaps(report.coverage(), output.scope), plan, missing, requirements);
     }
 
     private static void selectReferences(EffectiveValidationConfiguration config, ReferenceDataMapping mapping,

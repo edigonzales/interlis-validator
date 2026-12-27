@@ -518,3 +518,18 @@ Die Referenzobjekte tragen nicht zur Anzahl geprüfter Objekte bei.
 - JSON zeigt `inputs[].format=csv`, `datasource` und bei fehlendem
   Offline-Stand `unavailableSources`. Der [Transfervertrag](../contracts/transfer-and-validation.md#csv-als-transferadapter)
   beschreibt Typen, Grenzen und Fehlerbehandlung.
+
+## Offene Prüfungen verstehen
+
+Konsole und Prüfprotokoll nennen erkannte Ursachen einmal pro Lauf.
+Beispielsweise bedeutet `Required reference dataset unavailable: Survey`,
+dass ein benötigter Bestand fehlt. Ein gelieferter leerer Basket ist
+ein vorhandener Bestand. `Required runtime parameter missing: Limits.minimum`
+verweist auf den fehlenden Parameter. Eine fehlende externe Quelle
+(`Required data source unavailable: register`) unterscheidet sich von
+einem einzelnen fehlenden Merkmal (`Required attribute unavailable: register.status`).
+
+JSON enthält diese Erklärungen bei Bedarf in `contextMessages`, bei
+`separateModels` auch je Modell. Für die maschinelle Auswertung bleiben
+`unchecked`, `MISSING_RUNTIME_CONTEXT` und `unavailableSources` massgeblich.
+Offene Prüfungen ergeben Code 5, nachgewiesene Datenfehler haben mit Code 1 Vorrang.

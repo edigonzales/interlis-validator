@@ -649,3 +649,18 @@ Die Regel bleibt mit `MISSING_RUNTIME_CONTEXT` offen. Nach `finish` liefert
 `DatasetValidationSession.unavailableSources()` die öffentlichen Quellennamen
 je Sitzung ohne Duplikate. Die CLI meldet sie unter `unavailableSources`.
 Leere Resultate, ungültige Daten und Abbruch behalten ihre bisherige Bedeutung.
+
+### Gründe für fehlenden Kontext
+
+SDK 0.23 wird kompatibel ergänzt. `FunctionContext.unavailableAttribute("register.status")`
+meldet ein fehlendes externes Merkmal. Die Quelle bleibt für andere Regeln
+verfügbar. `DatasetValidationSession.missingRequirements()` liefert nach
+`finish` je Sitzung die beim Auswerten erkannten fehlenden Referenzmodelle,
+Laufzeitparameter und externen Attribute ohne Duplikate in Aufrufreihenfolge.
+Ein gelieferter leerer Basket zählt als vorhandene Population.
+Die öffentlichen Bezeichnungen dürfen keine Datenwerte oder Zugangsdaten enthalten.
+
+Die CLI ergänzt bei bekannten Gründen `contextMessages` im Gesamtergebnis
+und bei getrennter Prüfung im jeweiligen Modellergebnis. Die Texte dienen
+der Anzeige. Statuswerte, `unchecked`, `unavailableSources` und Exitcodes
+behalten ihre bisherige Bedeutung.

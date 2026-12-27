@@ -67,6 +67,19 @@ public final class FunctionContext {
         throw new Unavailable(EvaluationResult.MissingContext.DATASET_REFERENCE);
     }
 
+    /**
+     * Leaves this evaluation open when a required external attribute is unavailable.
+     * Use a public qualified label, never the attribute value or a connection string.
+     * The source itself remains available for other checks.
+     */
+    public TransferValue unavailableAttribute(String name) {
+        checkpoint();
+        if (!call.dataset() || name.isBlank()) throw new IllegalArgumentException("Expected dataset function and attribute");
+        frame.session().orElseThrow().missingRequirements.add(new DatasetValidationSession.MissingRequirement(
+                DatasetValidationSession.MissingRequirement.Kind.ATTRIBUTE, name));
+        throw new Unavailable(EvaluationResult.MissingContext.ATTRIBUTE_VALUE);
+    }
+
     TransferValue.Reference reference;
     DatasetPathContext referenceOrigin;
 
@@ -227,7 +240,14 @@ public final class FunctionContext {
             throw new IllegalArgumentException("Population type must belong to this schema");
         }
         var data = frame.session().orElseThrow();
-        if (!data.suppliedPopulation(type)) throw new Unavailable(EvaluationResult.MissingContext.POPULATION);
+        if (!data.suppliedPopulation(type)) {
+            if (data.deliveryComplete()) {
+                data.missingRequirements.add(new DatasetValidationSession.MissingRequirement(
+                        DatasetValidationSession.MissingRequirement.Kind.REFERENCE_DATASET,
+                        data.plan.declarationName(type).segments().getFirst()));
+            }
+            throw new Unavailable(EvaluationResult.MissingContext.POPULATION);
+        }
         var types = data.populationTypes().stream().filter(candidate -> data.target(type, candidate))
                 .collect(Collectors.toUnmodifiableSet());
         data.forCandidates(types, occurrence -> {

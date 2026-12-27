@@ -84,7 +84,9 @@ final class ExpressionEvaluator {
         var plan = frame.plan();
         var id = new SymbolRef(plan.snapshotId(), plan.canonical(expression.target()));
         var parameter = plan.bindings().parameters().get(id);
-        return parameter == null ? MissingContext.PARAMETER : value(parameter, false, frame);
+        if (parameter != null) return value(parameter, false, frame);
+        frame.missingParameter(id);
+        return MissingContext.PARAMETER;
     }
 
     private EvaluationResult function(FunctionCallExpression call, EvaluationFrame frame) {
