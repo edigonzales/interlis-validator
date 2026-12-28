@@ -2,7 +2,7 @@ dependencies {
     api project(':interlis-validation')
     implementation 'com.h2database:h2-mvstore:2.4.240'
     testImplementation "guru.interlis:interlis-compiler:$interlisVersion"
-    testImplementation "guru.interlis:interlis-xtf:$interlisVersion"
+    testImplementation "guru.interlis:interlis-xtf:$transferVersion"
 }
 
 javaModuleTesting.whitebox(testing.suites.test) {

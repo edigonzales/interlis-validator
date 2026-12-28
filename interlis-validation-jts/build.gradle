@@ -2,7 +2,7 @@ dependencies {
     api project(':interlis-validation')
     implementation 'org.locationtech.jts:jts-core:1.20.0'
     testImplementation "guru.interlis:interlis-compiler:$interlisVersion"
-    testImplementation "guru.interlis:interlis-xtf:$interlisVersion"
+    testImplementation "guru.interlis:interlis-xtf:$transferVersion"
 }
 
 javaModuleTesting.whitebox(testing.suites.test) {

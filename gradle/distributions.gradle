@@ -146,7 +146,7 @@ configurations {
 }
 dependencies {
     sdkExampleRuntime "guru.interlis:interlis-projection:$interlisVersion"
-    sdkExampleRuntime "guru.interlis:interlis-xtf:$interlisVersion"
+    sdkExampleRuntime "guru.interlis:interlis-xtf:$transferVersion"
     sdkExampleRuntime project(':interlis-validation')
     packageTestImplementation platform(libs.junit.bom)
     packageTestImplementation libs.junit.jupiter

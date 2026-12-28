@@ -11,6 +11,7 @@ import guru.interlis.validation.jts.JtsGeometryEngine;
 import guru.interlis.validation.mvstore.FilePoolValidationStorage;
 import guru.interlis.validation.mvstore.MvStoreOptions;
 import guru.interlis.validation.mvstore.MvStoreValidationStorage;
+import guru.interlis.transfer.TransferReader.XtfEncoding;
 import guru.interlis.xtf23.Xtf23Reader;
 import guru.interlis.xtf24.Xtf24Reader;
 import jdk.jfr.Recording;
@@ -86,7 +87,7 @@ public final class ValidatorStoreProbe {
             for (var input : inputs) {
                 var source = new SourceId(input.path().toUri().toString());
                 try (var stream = Files.newInputStream(input.path());
-                     var reader = input.header().xtf23()
+                     var reader = input.header().encoding() == XtfEncoding.XTF23
                              ? new Xtf23Reader(transfer, stream, Optional.of(source))
                              : new Xtf24Reader(transfer, stream, Optional.of(source))) {
                     coverage.observe(reader, input, !cli.models().isEmpty());
@@ -121,7 +122,7 @@ public final class ValidatorStoreProbe {
     private static void addInputs(List<ValidationInput> inputs, List<Path> paths, InputRole role) throws Exception {
         for (var supplied : paths) {
             var path = supplied.toAbsolutePath().normalize();
-            inputs.add(new ValidationInput(path, role, XtfHeaderProbe.inspect(path, TOKEN)));
+            inputs.add(ValidationInput.probe(path, role, TOKEN));
         }
     }
 

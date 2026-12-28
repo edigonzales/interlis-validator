@@ -11,9 +11,9 @@ dependencies {
     implementation "guru.interlis:interlis-compiler:$interlisVersion"
     implementation "guru.interlis:interlis-workspace:$interlisVersion"
     implementation "guru.interlis:interlis-repository:$interlisVersion"
-    implementation "guru.interlis:interlis-transfer:$interlisVersion"
-    implementation "guru.interlis:interlis-xtf:$interlisVersion"
-    implementation "guru.interlis:interlis-csv:$interlisVersion"
+    implementation "guru.interlis:interlis-transfer:$transferVersion"
+    implementation "guru.interlis:interlis-xtf:$transferVersion"
+    implementation "guru.interlis:interlis-csv:$transferVersion"
     implementation project(':interlis-validation')
     implementation project(':interlis-validation-host')
     implementation project(':interlis-validation-functions')

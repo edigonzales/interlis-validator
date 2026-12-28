@@ -1,7 +1,7 @@
 package guru.interlis.validator.cli;
 
 import guru.interlis.execution.CancellationToken;
-import guru.interlis.repository.header.XtfHeaderProbe;
+import guru.interlis.xtf.XtfHeaderProbe;
 import guru.interlis.transfer.TransferEvent;
 import guru.interlis.transfer.TransferGeometry;
 import guru.interlis.transfer.TransferPlan;
@@ -85,7 +85,7 @@ final class ActiveCoverage {
         for (var actual : transfer.models()) {
             var model = plan.model(actual.model()).orElseThrow();
             var name = model.name().declared().last();
-            if (!header.xtf23() && !expected.containsKey(name) && !model.symbol().equals(model.name().canonical())) {
+            if (header.encoding() != TransferReader.XtfEncoding.XTF23 && !expected.containsKey(name) && !model.symbol().equals(model.name().canonical())) {
                 // XTF 2.4 can decode the original wire name as the selected translated root.
                 String original = plan.model(model.name().canonical()).orElseThrow().name().declared().last();
                 var roots = plan.rootModels();

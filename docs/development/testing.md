@@ -1,7 +1,7 @@
 # Build und Tests
 
 Der Build benötigt Git und ein JDK 25. Unter Windows verwende `gradlew.bat`.
-Die öffentlichen Snapshots kommen von SOGEO. `interlisVersion` wählt den Compiler, `version` die eigene Artefaktversion in `gradle.properties`.
+Die öffentlichen Snapshots kommen von SOGEO. `interlisVersion` wählt den Compiler, `transferVersion` die Transferbibliotheken, `version` die eigene Artefaktversion in `gradle.properties`.
 
 ```sh
 ./gradlew --refresh-dependencies check packageTest :interlis-validator-bindist:validatorZip

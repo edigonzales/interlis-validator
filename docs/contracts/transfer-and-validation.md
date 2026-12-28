@@ -1,6 +1,6 @@
 # Validierungsverträge
 
-Der [Transfervertrag](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/transfer-and-validation.md) beschreibt Transferplanung und XTF. Der Compiler liefert das geprüfte Schema. Die SDK-Anleitung zeigt die [Einbettung](../usage/sdk.md).
+Der [Transfervertrag](https://github.com/edigonzales/interlis-transfer/blob/main/docs/contracts/transfer-and-validation.md) beschreibt Transferplanung und XTF. Der Compiler liefert das geprüfte Schema. Die SDK-Anleitung zeigt die [Einbettung](../usage/sdk.md).
 
 ## Lokale Datenvalidierung
 
@@ -408,7 +408,7 @@ Intervallrechnung an Bögen. Unentscheidbare Ergebnisse bleiben offen.
 
 ## CSV als Transferadapter
 
-Die Regeln des [CSV-Readers](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/transfer-and-validation.md#csv-als-transferadapter) gelten auch für Referenzdaten.
+Die Regeln des [CSV-Readers](https://github.com/edigonzales/interlis-transfer/blob/main/docs/contracts/transfer-and-validation.md#csv-als-transferadapter) gelten auch für Referenzdaten.
 
 Der [Host](../usage/validator.md#csv-referenzdaten) öffnet lokale Dateien
 oder explizit freigegebene HTTP-Ressourcen. `ResourceResolver` publiziert

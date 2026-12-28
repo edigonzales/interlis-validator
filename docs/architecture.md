@@ -1,14 +1,14 @@
 # Architektur
 
 Der Validator verwendet die Maven-Snapshots des [Compiler-SDK](https://github.com/edigonzales/interlis-compiler).
-Compiler, Workspace, Repository, Modell, Transfer, XTF und CSV bleiben dort.
+Transferkern, XTF, CSV und Katalogleser kommen aus [INTERLIS Transfer](https://github.com/edigonzales/interlis-transfer).
 Der [Importstand](https://github.com/edigonzales/interlis-compiler/tree/69c182611ecbf3d35587af2b6411391941f40d35)
-enthält die frühere Historie. JPMS-Namen, Maven-Koordinaten und die öffentliche Java-API 0.23 bleiben erhalten.
+enthält die frühere Historie. Die Java-API 0.24 verwendet `guru.interlis.datasets.DatasetIndex`.
 
 | Projekt | Direkte Abhängigkeiten | Aufgabe |
 |---|---|---|
 | `interlis-validation` | transfer | Revisionsgebundener Regelplan sowie lokale und datensatzweite Validierung neutraler Transferereignisse |
-| `interlis-validation-host` | validation, repository, compiler, transfer, xtf, csv | INI, bedingte Modellauswahl, Scope, Meldungen, lokale Referenzen und HTTP-Cache |
+| `interlis-validation-host` | validation, repository, datasets, compiler, transfer, xtf, csv | INI, bedingte Modellauswahl, Scope, Meldungen, lokale Referenzen und HTTP-Cache |
 | `interlis-validation-functions` | validation, compiler | Provider für ObjectPool, Text, Math und Elements, INTERLIS-Fragmentparser für Filter und Pfade |
 | `interlis-validation-jts` | validation, JTS | Optionales JVM-Modul für analytische Geometrieoperationen |
 | `interlis-validation-mvstore` | validation, H2 MVStore | Optionaler JVM-Speicher für einen Datensatzlauf |
@@ -33,10 +33,9 @@ wählen. Dieses Modul besitzt die temporären Dateien und bindet H2 MVStore.
 
 Der [Validierungshost](usage/sdk.md#konfiguration-und-referenzdaten) löst
 die Konfiguration vor der Modellplanung auf. Er verwendet die lokalen
-DatasetIdx16-Kataloge aus `interlis-repository`. Für die Versionswahl teilen
-sich Repository und Validator-CLI die Headerabfrage des XTF-Codecs über den
-qualifizierten Repository-Export `guru.interlis.repository.header`. Das
-Repository bereitet für jede verwendete Modellversion einen eigenen Transferplan
+DatasetIdx16-Kataloge aus `interlis-datasets`. CLI und Katalogleser verwenden
+`guru.interlis.xtf.XtfHeaderProbe` mit einem Limit von 512 UTF-16-Einheiten pro Modellname.
+Der Katalogleser bereitet für jede verwendete Modellversion einen eigenen Transferplan
 mit gebundenen Feldern vor. Nur der Plan ist über Kataloge hinweg wiederverwendbar.
 Das unabhängige Mapping-Schema
 enthält die unveränderte ilitools-Quelle `IliVRefData_V1_0` vom 1. Oktober 2025.

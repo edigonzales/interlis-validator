@@ -85,7 +85,10 @@ stellt fertige Text- und XTF-Logs bereit.
 ## Konfiguration und Referenzdaten
 
 Das Modul `guru.interlis.validation.host` stellt die
-[INI-Auflösung](validator.md#ini-konfiguration) als Teil des JVM-SDK 0.23 bereit.
+[INI-Auflösung](validator.md#ini-konfiguration) als Teil des JVM-SDK 0.24 bereit.
+Die öffentlichen Hostmethoden verwenden jetzt `guru.interlis.datasets.DatasetIndex`.
+Ersetze den früheren Import aus `guru.interlis.repository` und beziehe
+`guru.interlis:interlis-datasets` in derselben Version wie die XTF-Bibliothek.
 Für eine Anwendung mit Mapping kann die Vorbereitung so aussehen.
 
 ```java
@@ -259,7 +262,7 @@ vorbereiteter Geometrien.
 | Vertrag | Wert | Bedeutung |
 |---|---|---|
 | Werkzeug und Artefakte | `0.2.0-SNAPSHOT` | Entwicklungsstand der ausgelieferten Module |
-| Öffentliche Java-API | `0.23` | Öffentliche Packages und Typen von `guru.interlis` |
+| Öffentliche Java-API | `0.24` | Öffentliche Packages und Typen von `guru.interlis` |
 | Sprachprofile | INTERLIS 2.3 und 2.4 | [Geltende Sprachauslegung](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md) |
 
 ## Modellgebundene CSV-Dateien

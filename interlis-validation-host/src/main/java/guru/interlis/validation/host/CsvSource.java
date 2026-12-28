@@ -2,7 +2,7 @@ package guru.interlis.validation.host;
 
 import guru.interlis.csv.*;
 import guru.interlis.execution.CancellationToken;
-import guru.interlis.repository.DatasetIndex;
+import guru.interlis.datasets.DatasetIndex;
 import guru.interlis.transfer.TransferPlan;
 import guru.interlis.transfer.TransferEvent;
 import guru.interlis.transfer.TransferValue;

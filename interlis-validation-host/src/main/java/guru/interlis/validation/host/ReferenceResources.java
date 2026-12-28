@@ -1,7 +1,7 @@
 package guru.interlis.validation.host;
 
 import guru.interlis.execution.CancellationToken;
-import guru.interlis.repository.DatasetIndex;
+import guru.interlis.datasets.DatasetIndex;
 import javax.xml.stream.*;
 
 import java.io.IOException;

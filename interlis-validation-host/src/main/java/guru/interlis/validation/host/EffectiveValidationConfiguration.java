@@ -1,6 +1,6 @@
 package guru.interlis.validation.host;
 
-import guru.interlis.repository.DatasetIndex;
+import guru.interlis.datasets.DatasetIndex;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;

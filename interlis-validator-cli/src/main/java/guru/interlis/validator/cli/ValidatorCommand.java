@@ -3,7 +3,8 @@ package guru.interlis.validator.cli;
 import guru.interlis.execution.CancellationReason;
 import guru.interlis.execution.CancellationToken;
 import guru.interlis.execution.OperationCancelledException;
-import guru.interlis.repository.header.XtfHeaderProbe;
+import guru.interlis.transfer.TransferReader.XtfEncoding;
+import guru.interlis.xtf.XtfHeaderProbe;
 import guru.interlis.source.SourceId;
 import guru.interlis.transfer.TransferPlan;
 import guru.interlis.transfer.TransferPlanner;
@@ -257,7 +258,7 @@ final class ValidatorCommand {
                         }
                         var path = file.get().localPath();
                         if (!paths.add(path)) throw new Failure(2, "reference selection", "Repeated CSV file " + path);
-                        var header = new XtfHeaderProbe.Header(false, java.util.Map.of(csv.model(), Optional.empty()));
+                        var header = new XtfHeaderProbe.Header(XtfEncoding.XTF24, java.util.Map.of(csv.model(), Optional.empty()));
                         var input = new ValidationInput(path, InputRole.REFERENCE, header, csv);
                         inputs.add(input);
                         if (output.logs != null) { output.logs.protect(path); output.logs.header(input); }
@@ -312,7 +313,7 @@ final class ValidatorCommand {
             if (output.logs != null) output.logs.protect(path);
             probe(List.of(path), InputRole.REFERENCE, cwd, paths, output, token);
             for (var name : output.inputs.getLast().header().models().keySet()) {
-                if (output.inputs.getLast().header().xtf23() && !accepted.contains(name)) throw new Failure(2, "reference selection",
+                if (output.inputs.getLast().header().encoding() == XtfEncoding.XTF23 && !accepted.contains(name)) throw new Failure(2, "reference selection",
                         "Unexpected model " + name + " in " + path + ". Use --ref-model " + name);
             }
         }
@@ -329,7 +330,7 @@ final class ValidatorCommand {
             if (!Files.isRegularFile(path)) throw new Failure(3, "input", "Not a regular file: " + path);
             if (!paths.add(path.toRealPath())) throw new Failure(2, "options", "Repeated input file: " + path);
             output.phase = "header";
-            var input = new ValidationInput(path, role, XtfHeaderProbe.inspect(path, token));
+            var input = ValidationInput.probe(path, role, token);
             output.inputs.add(input);
             if (output.logs != null) output.logs.header(input);
             output.currentInput = null;
@@ -353,7 +354,7 @@ final class ValidatorCommand {
         try (var stream = Files.newInputStream(input.path());
              var reader = input.csv() != null
                      ? new guru.interlis.csv.CsvReader(transfer, stream, input.csv().options(), Optional.of(source))
-                     : input.header().xtf23()
+                     : input.header().encoding() == XtfEncoding.XTF23
                      ? new Xtf23Reader(transfer, stream, Optional.of(source))
                      : new Xtf24Reader(transfer, stream, Optional.of(source))) {
             if (reader instanceof Xtf24Reader xtf && (explicitPrimary || input.role() == InputRole.REFERENCE)) {
