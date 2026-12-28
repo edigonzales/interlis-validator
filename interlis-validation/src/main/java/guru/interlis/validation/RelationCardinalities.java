@@ -130,7 +130,7 @@ final class RelationCardinalities {
                 groups.observe(role.id(), counterparts, target);
                 if (role.ordered()) {
                     ordering.observe(role, counterparts, source.basket(), link.source(), occurrence,
-                            link.endpoints().get(i).orderPosition());
+                            orderPosition(link, i));
                 }
                 if (blockedPaths.isEmpty() && role.aggregation() == RoleAggregation.COMPOSITION) {
                     composition.observe(counterparts.getFirst(), target, role.id());
@@ -143,7 +143,7 @@ final class RelationCardinalities {
                         paths.observe(endpoints.get(sourceRole), roles.get(sourceRole).role().id(),
                                 roles.get(targetRole).role().id(), sourceRole == targetRole ? link.source()
                                         : endpoints.get(targetRole), occurrence,
-                                roles.get(targetRole).role().ordered() ? link.endpoints().get(targetRole).orderPosition() : Optional.empty());
+                                roles.get(targetRole).role().ordered() ? orderPosition(link, targetRole) : Optional.empty());
                     }
                 }
             }
@@ -180,7 +180,7 @@ final class RelationCardinalities {
             } else {
                 groups.markIncomplete(role.id(), counterparts);
                 if (role.ordered()) {
-                    ordering.observe(role, counterparts, source.basket(), link.source(), occurrence, endpoint.orderPosition());
+                    ordering.observe(role, counterparts, source.basket(), link.source(), occurrence, orderPosition(link, i));
                 }
             }
             if (!observePaths || from == null || !plan.hasRelationPaths()) {
@@ -192,7 +192,7 @@ final class RelationCardinalities {
                 var target = i == j ? link.source() : endpoints.get(j);
                 if (target != null) {
                     paths.observe(from, role.id(), targetRole.id(), target, occurrence,
-                            targetRole.ordered() ? link.endpoints().get(j).orderPosition() : Optional.empty());
+                            targetRole.ordered() ? orderPosition(link, j) : Optional.empty());
                 } else if (link.endpoints().get(j).malformed()) {
                     paths.markMalformedTarget(from, role.id(), targetRole.id());
                 } else {
@@ -415,6 +415,17 @@ final class RelationCardinalities {
     private boolean selected(ObjectHandle handle) {
         var stored = objects.getHeader(handle);
         return metadata.basket(stored.basket()).selected();
+    }
+
+    private Optional<java.math.BigInteger> orderPosition(RelationProjector.Link link, int index) {
+        var endpoint = link.endpoints().get(index);
+        if (link.embeddedField().isPresent()) {
+            var other = link.endpoints().get(1 - index);
+            // The wire reference carries the position of the implicit ordered owner.
+            if (endpoint.implicitTarget().isPresent()) return other.orderPosition();
+            if (((RoleSymbol) plan.symbol(other.role().symbol()).orElseThrow()).ordered()) return Optional.empty();
+        }
+        return endpoint.orderPosition();
     }
 
     private static List<RoleSlot> roles(ObjectDescriptor association) {
