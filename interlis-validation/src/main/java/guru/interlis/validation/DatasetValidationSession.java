@@ -12,8 +12,10 @@ import guru.interlis.source.SourceId;
 import guru.interlis.transfer.TransferEvent;
 import guru.interlis.transfer.TransferGeometry;
 import guru.interlis.transfer.TransferObject;
+import guru.interlis.transfer.TransferPlan;
 import guru.interlis.transfer.TransferReader;
 import guru.interlis.transfer.TransferValue;
+import guru.interlis.transfer.TransferWriter;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
@@ -27,6 +29,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Single-caller dataset run. Inputs and storage remain owned by the caller. */
 public final class DatasetValidationSession implements AutoCloseable {
@@ -121,63 +125,103 @@ public final class DatasetValidationSession implements AutoCloseable {
 
     /** Reads through EOF, validating the wire sequence even for baskets excluded from storage and checks. */
     public void readInput(InputDescriptor input, TransferReader reader,
-                          java.util.function.Predicate<TransferEvent.StartBasket> include,
+                          Predicate<TransferEvent.StartBasket> include,
                           CancellationToken cancellation) {
+        consume(input, include, cancellation, (context, sink) -> {
+            requireRevision(reader.transferPlan());
+            for (;;) {
+                cancellation.throwIfCancellationRequested();
+                var next = reader.readNext(cancellation);
+                if (next.isEmpty()) return;
+                var event = next.orElseThrow();
+                if (event instanceof TransferEvent.StartTransfer) {
+                    context.namespaces = Map.copyOf(reader.stableIdentityNamespaces());
+                    context.xtfEncoding = Objects.requireNonNull(reader.xtfEncoding(), "reader XTF encoding");
+                }
+                sink.accept(event);
+            }
+        });
+    }
+
+    /** Synchronous source of one neutral transfer. Return only after successful source exhaustion.
+     * Forward all failures. Do not retain the receiver or invoke it from another thread.
+     * @param <E> checked source failure
+     */
+    @FunctionalInterface
+    public interface EventSource<E extends Exception> {
+        /** Emits the complete sequence including both transfer delimiters. */
+        void emit(Consumer<TransferEvent> receiver) throws E;
+    }
+
+    /**
+     * Consumes one host-generated transfer without wire encoding or namespace aliases.
+     * Checks the sequence against the source plan before filtering baskets. The source must use
+     * the same schema revision. Only normal return after EndTransfer confirms exhaustion.
+     * A source, protocol, validation or cancellation failure makes this session terminal.
+     * For encoded sources use {@link #readInput(InputDescriptor, TransferReader, CancellationToken)}.
+     * @param <E> checked source failure, propagated unchanged
+     * @throws E when the source fails
+     */
+    public <E extends Exception> void readEvents(InputDescriptor input, TransferPlan sourcePlan,
+            Predicate<TransferEvent.StartBasket> include, EventSource<E> source,
+            CancellationToken cancellation) throws E {
+        consume(input, include, cancellation, (context, sink) -> {
+            requireRevision(sourcePlan);
+            try (var writer = new TransferWriter(sourcePlan, true) {
+                @Override protected void writeEvent(TransferEvent event, CancellationToken token) {
+                    sink.accept(event);
+                }
+                @Override protected void release() { }
+            }) {
+                source.emit(event -> writer.write(event, cancellation));
+            }
+        });
+    }
+
+    private void requireRevision(TransferPlan sourcePlan) {
+        if (plan.transferPlan().schema() != sourcePlan.schema()) {
+            throw new ValidationStreamException("Reader belongs to another schema revision");
+        }
+    }
+
+    @FunctionalInterface
+    private interface Delivery<E extends Exception> {
+        void read(InputState state, Consumer<TransferEvent> sink) throws E;
+    }
+
+    private <E extends Exception> void consume(InputDescriptor input, Predicate<TransferEvent.StartBasket> include,
+            CancellationToken cancellation, Delivery<E> delivery) throws E {
         requireOpen();
         state = State.READING;
         try {
             Objects.requireNonNull(input, "input");
-            Objects.requireNonNull(reader, "reader");
+            Objects.requireNonNull(include, "include");
             Objects.requireNonNull(cancellation, "cancellation").throwIfCancellationRequested();
             codec.cancellation(cancellation);
-            var readerPlan = reader.transferPlan();
-            if (plan.transferPlan().schema() != readerPlan.schema()) {
-                throw new ValidationStreamException("Reader belongs to another schema revision");
-            }
-            if (inputs.containsKey(input.id())) {
-                throw new ValidationStreamException("Duplicate dataset input id");
-            }
-            long inputOrdinal = inputs.size() + 1L;
+            if (inputs.containsKey(input.id())) throw new ValidationStreamException("Duplicate dataset input id");
+            long ordinal = inputs.size() + 1L;
             boolean checkLocal = input.role() == InputRole.PRIMARY;
-            var inputState = new InputState();
-            Objects.requireNonNull(include, "include");
-            boolean excluded = false;
-            for (;;) {
-                cancellation.throwIfCancellationRequested();
-                var next = reader.readNext(cancellation);
-                if (next.isEmpty()) {
-                    cancellation.throwIfCancellationRequested();
-                    if (!inputState.ended) {
-                        throw new ValidationStreamException("Dataset input ended before EndTransfer");
-                    }
-                    break;
+            var context = new InputState();
+            delivery.read(context, event -> {
+                if (event instanceof TransferEvent.StartBasket basket) context.excluded = !include.test(basket);
+                if (context.excluded) {
+                    if (event instanceof TransferEvent.EndBasket) context.excluded = false;
+                    return;
                 }
-                var event = next.orElseThrow();
-                if (event instanceof TransferEvent.StartBasket basket) excluded = !include.test(basket);
-                if (excluded) {
-                    if (event instanceof TransferEvent.EndBasket) excluded = false;
-                    continue;
-                }
-                if (event instanceof TransferEvent.StartTransfer) {
-                    inputState.namespaces = Map.copyOf(reader.stableIdentityNamespaces());
-                    inputState.xtfEncoding = Objects.requireNonNull(reader.xtfEncoding(), "reader XTF encoding");
-                }
-                var selected = accept(inputOrdinal, input, inputState, event, cancellation);
-                if (checkLocal && selected.isPresent()) {
-                    local.acceptPrepared(selected.orElseThrow(), cancellation);
-                }
-            }
+                var selected = accept(ordinal, input, context, event, cancellation);
+                if (checkLocal) selected.ifPresent(value -> local.acceptPrepared(value, cancellation));
+            });
+            cancellation.throwIfCancellationRequested();
+            if (!context.ended) throw new ValidationStreamException("Dataset input ended before EndTransfer");
             if (checkLocal) {
                 local.finishDatasetInput();
                 primary = true;
             }
             storage.checkpoint();
-            inputs.put(input.id(), inputOrdinal);
+            inputs.put(input.id(), ordinal);
             state = State.OPEN;
-        } catch (RuntimeException failure) {
-            fail();
-            throw failure;
         } finally {
+            if (state == State.READING) fail();
             codec.cancellation(CancellationToken.none());
         }
     }
@@ -511,6 +555,7 @@ public final class DatasetValidationSession implements AutoCloseable {
         private boolean selectedBasket;
         private long basketOrdinal;
         private boolean ended;
+        private boolean excluded;
         private Map<String, guru.interlis.model.QualifiedName> namespaces = Map.of();
         private Optional<TransferReader.XtfEncoding> xtfEncoding = Optional.empty();
     }

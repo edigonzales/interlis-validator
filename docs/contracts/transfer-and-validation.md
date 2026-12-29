@@ -664,3 +664,23 @@ Die CLI ergänzt bei bekannten Gründen `contextMessages` im Gesamtergebnis
 und bei getrennter Prüfung im jeweiligen Modellergebnis. Die Texte dienen
 der Anzeige. Statuswerte, `unchecked`, `unavailableSources` und Exitcodes
 behalten ihre bisherige Bedeutung.
+
+### Neutrale Ereignisquelle (additiv zu Java-API 0.24)
+
+`DatasetValidationSession.readEvents` verarbeitet eine synchron erzeugte Lieferung ohne
+XTF-Kodierung und ohne Alias-Namensräume. Der TransferWriter prüft die vollständige
+Sequenz vor der Basketwahl. Der Produzent darf den Empfänger nur im Aufruf verwenden
+und muss Fehler weitergeben. Auch nach EndTransfer kann der letzte Cursor fehlschlagen.
+Erst die erfolgreiche Rückkehr bestätigt das Quellenende. Revision, Input-ID, Rolle,
+Filter, Speicherung und Abschluss folgen dem bestehenden Vertrag für `readInput`.
+
+```java
+run.readEvents(input, transferPlan, basket -> true, sink -> {
+    for (var event : events) sink.accept(event);
+}, cancellation);
+```
+
+`ValidationPlan.roundNumbers(basket, object, cancellation)` gibt für ein vom
+Transferkern geprüftes Objekt dieselbe numerische Sicht wie die Standardprüfung
+zurück. Ein Host kann sie auch bei ausgeschalteter Validierung speichern.
+Das Original bleibt erhalten. Die Methode liefert kein Prüfergebnis.

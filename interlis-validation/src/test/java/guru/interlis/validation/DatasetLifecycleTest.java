@@ -39,6 +39,63 @@ class DatasetLifecycleTest {
             """;
 
     @Test
+    void generatedTransfersShareReaderCoverageAndFilter() {
+        var f = new Fixture();
+        for (boolean include : List.of(true, false)) {
+            ValidationReport expected = null;
+            for (boolean push : List.of(false, true)) {
+                try (var store = new InMemoryValidationStorage();
+                     var run = DatasetValidator.session(f.plan, DatasetOptions.defaults(), store)) {
+                    for (var role : List.of(InputRole.REFERENCE, InputRole.PRIMARY)) {
+                        try (var reader = f.reader(true, true, null)) {
+                            var descriptor = input(role.name(), role);
+                            if (push) {
+                                run.readEvents(descriptor, reader.transferPlan(), basket -> include, sink -> {
+                                    for (var next = reader.readNext(RUN); next.isPresent(); next = reader.readNext(RUN)) {
+                                        sink.accept(next.orElseThrow());
+                                    }
+                                }, RUN);
+                            } else run.readInput(descriptor, reader, basket -> include, RUN);
+                        }
+                    }
+                    if (push) assertEquals(expected, run.finish(RUN));
+                    else expected = run.finish(RUN);
+                }
+            }
+        }
+    }
+
+    @Test
+    void generatedFailureEvenAfterEndTransferInvalidatesSession() {
+        var f = new Fixture();
+        for (String failure : List.of("revision", "truncated", "late", "cancelled")) {
+            try (var store = new InMemoryValidationStorage();
+                 var run = DatasetValidator.session(f.plan, DatasetOptions.defaults(), store);
+                 var reader = f.reader(true, false, null);
+                 var first = f.reader(false, false, null)) {
+                run.readInput(input("one", InputRole.PRIMARY), first, RUN);
+                var plan = failure.equals("revision") ? new Fixture().plan : f.plan;
+                var error = assertThrows(Exception.class, () ->
+                        run.readEvents(input("two", InputRole.PRIMARY), plan.transferPlan(), basket -> false, sink -> {
+                            if (failure.equals("truncated")) return;
+                            for (var next = reader.readNext(RUN); next.isPresent(); next = reader.readNext(RUN)) {
+                                sink.accept(next.orElseThrow());
+                            }
+                            throw new IOException("cursor failed");
+                        }, () -> failure.equals("cancelled")));
+                Class<? extends Exception> type = switch (failure) {
+                    case "revision" -> ValidationStreamException.class;
+                    case "truncated" -> guru.interlis.transfer.TransferProtocolException.class;
+                    case "cancelled" -> OperationCancelledException.class;
+                    default -> IOException.class;
+                };
+                assertInstanceOf(type, error);
+                assertThrows(ValidationStreamException.class, () -> run.finish(RUN));
+            }
+        }
+    }
+
+    @Test
     void acceptsEachStoreOnlyOnceEvenForAnEmptyDelivery() {
         var fixture = new Fixture();
         try (var store = new InMemoryValidationStorage()) {

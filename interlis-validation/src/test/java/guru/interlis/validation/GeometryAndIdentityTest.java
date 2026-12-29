@@ -111,6 +111,7 @@ class GeometryAndIdentityTest {
         fields.put(fixture.field("faces"), changedFaces);
         var original = object(basket, item, fields, Optional.empty(), Optional.empty());
         var rounded = NumericRounding.prepare(original, fixture.plan, context, options, RUN);
+        assertEquals(rounded, fixture.plan.roundNumbers(basket, original, RUN));
         assertNotSame(original, rounded);
         assertNotSame(original.object(), rounded.object());
         for (var field : fields.entrySet()) {

@@ -42,6 +42,21 @@ import java.util.Set;
 
 /** Immutable and shareable rules for one checked schema revision. */
 public final class ValidationPlan {
+    /**
+     * Returns the numeric view used by standard validation, including effective coordinate axes
+     * and nested structures. The input is unchanged. Supply a checked object and its active
+     * basket from this plan's transfer sequence. This operation alone performs no validation.
+     */
+    public TransferEvent.ObjectEvent roundNumbers(TransferEvent.StartBasket basket, TransferEvent.ObjectEvent object,
+                                                   guru.interlis.execution.CancellationToken token) {
+        token.throwIfCancellationRequested();
+        if (!basket.id().equals(object.object().identity().currentBasket())) {
+            throw new ValidationStreamException("Object outside the supplied basket");
+        }
+        return NumericRounding.prepare(object, this, ValidationSession.BasketContext.of(basket, this),
+                ValidationOptions.defaults(), token);
+    }
+
     private static final SymbolRef[] NO_STORED_SYMBOLS = {};
 
     private final TransferPlan transferPlan;

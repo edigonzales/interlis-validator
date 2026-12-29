@@ -299,3 +299,13 @@ Der Adapter erkennt das Ende am Rückgabewert von read, behandelt leere
 Felder auch nach Anführungszeichen und erkennt offene Anführungszeichen
 am Dateiende. Die Lizenz liegt im JAR unter `META-INF/iox-ili-MIT-X.txt` und
 [im Quellbaum](../../packaging/licenses/iox-ili-MIT-X.txt).
+
+
+## Neutrale Datenquelle
+
+`DatasetValidationSession.readEvents` ist die synchrone Variante für einen Host,
+der den Transfer selbst erzeugt. Ein DB-Cursor kann die geprüften Ereignisse
+in seiner eigenen Schleife zustellen. Die Quelle muss bis zum Ende gelesen
+werden. Auch eine Ausnahme nach EndTransfer macht den Lauf unvollständig.
+Für XTF mit Kodierung und Namensräumen bleibt `readInput` der passende Einstieg.
+Siehe [Vertrag und Beispiel](../contracts/transfer-and-validation.md#neutrale-ereignisquelle-additiv-zu-java-api-024).
