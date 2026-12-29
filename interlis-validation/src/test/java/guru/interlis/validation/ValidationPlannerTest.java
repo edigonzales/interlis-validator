@@ -59,6 +59,36 @@ class ValidationPlannerTest {
             """;
 
     @Test
+    void explicitProjectionInViewTopic() throws Exception {
+        var schema = compile("""
+                INTERLIS 2.3;
+                MODEL Checks AT "https://example.org" VERSION "1" =
+                  TOPIC Data =
+                    CLASS Item =
+                      label : TEXT*10;
+                      MANDATORY CONSTRAINT DEFINED(label);
+                    END Item;
+                  END Data;
+                  VIEW TOPIC Output =
+                    DEPENDS ON Data;
+                    VIEW Copy PROJECTION OF src~Checks.Data.Item;
+                    =
+                      ATTRIBUTE valueA := src->label;
+                    END Copy;
+                  END Output;
+                END Checks.
+                """);
+        var transfer = assertInstanceOf(TransferPlanningResult.Ready.class,
+                TransferPlanner.planWithProjections(schema, TransferPlanner.Names.DECLARED)).plan();
+        var plan = assertInstanceOf(ValidationPlanningResult.Ready.class,
+                ValidationPlanner.plan(transfer, ValidationProfile.DATASET)).plan();
+        var source = schema.queries().findQualifiedName(QualifiedName.of("Checks", "Data", "Item")).getFirst();
+        var view = schema.queries().findQualifiedName(QualifiedName.of("Checks", "Output", "Copy")).getFirst();
+        assertEquals(1, plan.object(source).constraints().size());
+        assertTrue(plan.object(view).constraints().isEmpty());
+    }
+
+    @Test
     void projectsInheritedExternalAndDomainRulesAndReportsUncheckedApplications() {
         var schema = compile(MODEL);
         var transfer = transfer(schema);

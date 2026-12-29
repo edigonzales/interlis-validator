@@ -375,6 +375,8 @@ public final class ValidationPlanner {
         }
 
         private Set<SymbolId> ancestry(ObjectDescriptor object) {
+            // A projected row is a separate type, not a subclass of the source class.
+            if (object.kind() == SymbolKind.VIEW) return Set.of(object.symbol().symbol());
             var ancestry = new HashSet<SymbolId>();
             types.objectLineage(object.symbol()).forEach(ref -> ancestry.add(ref.symbol()));
             return ancestry;
