@@ -130,6 +130,11 @@ class GeometryAndIdentityTest {
         assertSame(point, newPart.start());
         assertSame(straight, newPart.segments().getFirst());
         var newArc = assertInstanceOf(Arc.class, newPart.segments().getLast());
+        var stored = fixture.plan.roundNumbersIncludingArcSupports(basket, original, RUN);
+        var storedLine = assertInstanceOf(Polyline.class, stored.object().value(fixture.field("line")).orElseThrow());
+        var storedArc = assertInstanceOf(Arc.class, storedLine.parts().getFirst().segments().getLast());
+        assertEquals(coord("4.12", "5.12"), storedArc.support());
+        assertSame(radius, storedArc.radius().orElseThrow());
         assertSame(support, newArc.support());
         assertSame(radius, newArc.radius().orElseThrow());
         assertEquals(coord("1.24", "-1.23"), newArc.end());

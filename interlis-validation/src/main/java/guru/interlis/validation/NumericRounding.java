@@ -37,11 +37,13 @@ final class NumericRounding {
     private final CancellationToken cancellation;
     private final ArrayDeque<Runnable> pending = new ArrayDeque<>();
     private final boolean findMalformed;
+    private final boolean roundSupport;
     private boolean malformed;
     private TransferValue.Structured roundedRoot;
 
     private NumericRounding(ValidationPlan plan, ValidationSession.BasketContext basket,
-                            boolean findMalformed, CancellationToken cancellation) {
+                            boolean findMalformed, boolean roundSupport, CancellationToken cancellation) {
+        this.roundSupport = roundSupport;
         this.plan = plan;
         this.basket = basket;
         this.findMalformed = findMalformed;
@@ -53,12 +55,17 @@ final class NumericRounding {
         if (!options.numericRounding()) {
             return event;
         }
-        return new NumericRounding(plan, basket, false, cancellation).round(event);
+        return new NumericRounding(plan, basket, false, false, cancellation).round(event);
+    }
+
+    static ObjectEvent includingArcSupports(ObjectEvent event, ValidationPlan plan, ValidationSession.BasketContext basket,
+                                             CancellationToken cancellation) {
+        return new NumericRounding(plan, basket, false, true, cancellation).round(event);
     }
 
     static Preparation prepareLocal(ObjectEvent event, ValidationPlan plan, ValidationSession.BasketContext basket,
                                     CancellationToken cancellation) {
-        var rounding = new NumericRounding(plan, basket, true, cancellation);
+        var rounding = new NumericRounding(plan, basket, true, false, cancellation);
         return new Preparation(rounding.round(event), rounding.malformed);
     }
 
@@ -238,10 +245,11 @@ final class NumericRounding {
                 yield end == straight.end() ? straight : new Straight(end);
             }
             case Arc arc -> {
-                // The support position determines the arc and keeps its supplied precision.
+                // Validation keeps the supplied support position. Storage formats can opt into rounding it.
                 checkCancellation();
                 var end = coordinate(arc.end(), axes);
-                yield end == arc.end() ? arc : new Arc(arc.support(), end, arc.radius());
+                var support = roundSupport ? coordinate(arc.support(), axes) : arc.support();
+                yield end == arc.end() && support == arc.support() ? arc : new Arc(support, end, arc.radius());
             }
         };
     }

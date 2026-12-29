@@ -684,3 +684,8 @@ run.readEvents(input, transferPlan, basket -> true, sink -> {
 Transferkern geprüftes Objekt dieselbe numerische Sicht wie die Standardprüfung
 zurück. Ein Host kann sie auch bei ausgeschalteter Validierung speichern.
 Das Original bleibt erhalten. Die Methode liefert kein Prüfergebnis.
+
+Die additive Methode `ValidationPlan.roundNumbersIncludingArcSupports` liefert
+für Speicherformate zusätzlich gerundete XY-Stützpunkte der Kreisbögen.
+Radius und Eingabe bleiben erhalten. Die Validierung selbst und
+`roundNumbers` behalten die Präzision der gelieferten Stützpunkte.

@@ -57,6 +57,20 @@ public final class ValidationPlan {
                 ValidationOptions.defaults(), token);
     }
 
+    /**
+     * Returns a copy rounded to model precision including XY arc support positions, for storage formats
+     * that also round these ordinates. Radii and the input event remain unchanged. This operation
+     * performs no validation and does not affect the numeric view used by validation sessions.
+     */
+    public TransferEvent.ObjectEvent roundNumbersIncludingArcSupports(TransferEvent.StartBasket basket,
+            TransferEvent.ObjectEvent object, guru.interlis.execution.CancellationToken token) {
+        token.throwIfCancellationRequested();
+        if (!basket.id().equals(object.object().identity().currentBasket())) {
+            throw new ValidationStreamException("Object outside the supplied basket");
+        }
+        return NumericRounding.includingArcSupports(object, this, ValidationSession.BasketContext.of(basket, this), token);
+    }
+
     private static final SymbolRef[] NO_STORED_SYMBOLS = {};
 
     private final TransferPlan transferPlan;
