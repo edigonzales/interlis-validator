@@ -252,6 +252,12 @@ registry.register("Checks.definedForAll", "1", List.of(TypeKind.OBJECT_SET),
         TypeKind.BOOLEAN, "example.definedForAll", "1", definedForAll);
 ```
 
+Ein deklarierter Parameter `rows: BAG OF ANYSTRUCTURE` in INTERLIS 2.4
+verwendet `TypeKind.COLLECTION` bei der Registrierung. Prüfe auch dort
+`args.isObjectSet(0)`. Bei `ALL` erhältst du über `forEachObject` die
+gefilterten Zeilen. Bei einem materialisierten BAG liefert `args.value(0)`
+einen `TransferValue.Repeated`. Ein optionales Argument kann auch undefiniert sein.
+
 Bei mehreren Aufrufstellen kannst du das Feld in `prepare` pro Aufruf
 aus einer Attributkonstante binden. Die [Verträge](../contracts/transfer-and-validation.md#java-funktionen)
 beschreiben die Lebensdauer der Zeilen, die Herkunft und die Freigabe
@@ -262,7 +268,8 @@ vorbereiteter Geometrien.
 | Vertrag | Wert | Bedeutung |
 |---|---|---|
 | Werkzeug und Artefakte | `0.2.0-SNAPSHOT` | Entwicklungsstand der ausgelieferten Module |
-| Öffentliche Java-API | `0.24` | Öffentliche Packages und Typen von `guru.interlis` |
+| Validator-API | `0.24` | Unveränderte öffentliche Provider- und Hostsignaturen |
+| Compiler-SDK | `0.25` | Typprüfung für Einzelwerte und Mengen in deklarierten Funktionen |
 | Sprachprofile | INTERLIS 2.3 und 2.4 | [Geltende Sprachauslegung](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/norm-decisions.md) |
 
 ## Modellgebundene CSV-Dateien
