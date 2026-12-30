@@ -74,7 +74,12 @@ class ValidationFunctionProviderTest {
 
     @Test
     void passesTheFilteredProjectionWithCalculatedFieldsAndOriginalIdentityOnce() {
-        var schema = compile(MODEL.replace("amount: NUMERIC", "rows: OBJECTS OF ANYCLASS; field: ATTRIBUTE OF @rows")
+        checkProjection("OBJECTS OF ANYCLASS", TypeKind.OBJECT_SET);
+        checkProjection("BAG OF ANYSTRUCTURE", TypeKind.COLLECTION);
+    }
+
+    private static void checkProjection(String formal, TypeKind kind) {
+        var schema = compile(MODEL.replace("amount: NUMERIC", "rows: " + formal + "; field: ATTRIBUTE OF @rows")
                 .replace("MANDATORY CONSTRAINT Result: valid(doubled);",
                         "SET CONSTRAINT Result: WHERE doubled > 2: valid(ALL, >>doubled);"));
         var field = schema.queries().findQualifiedName(QualifiedName.of("Checks", "Data", "Measured", "doubled")).getFirst();
@@ -94,7 +99,7 @@ class ValidationFunctionProviderTest {
             });
             return new TransferValue.BooleanValue(!seen.isEmpty());
         };
-        registry.register("Checks.valid", "1", List.of(TypeKind.OBJECT_SET, TypeKind.ATTRIBUTE_PATH),
+        registry.register("Checks.valid", "1", List.of(kind, TypeKind.ATTRIBUTE_PATH),
                 TypeKind.BOOLEAN, "example", "1", function);
         var plan = ready(registry);
         var input = primary("p", basket("a", "<Item i:tid='x'><amount>1</amount></Item>"
@@ -207,7 +212,7 @@ class ValidationFunctionProviderTest {
         var registry = new FunctionRegistry(compile("""
                 INTERLIS 2.4;
                 MODEL Checks (en) AT "https://example.org/checks" VERSION "1" =
-                  FUNCTION check(rows: ANYSTRUCTURE): BOOLEAN;
+                  FUNCTION check(rows: BAG OF ANYSTRUCTURE): BOOLEAN;
                   TOPIC Data =
                     CLASS Parent = END Parent;
                     CLASS Item = END Item;
@@ -221,7 +226,7 @@ class ValidationFunctionProviderTest {
                   END Data;
                 END Checks.
                 """));
-        registry.register("Checks.check", "1", List.of(TypeKind.STRUCTURE_VALUE), TypeKind.BOOLEAN, "example", "1",
+        registry.register("Checks.check", "1", List.of(TypeKind.COLLECTION), TypeKind.BOOLEAN, "example", "1",
                 (args, context, token) -> {
                     var rows = assertInstanceOf(TransferValue.Repeated.class, args.getFirst());
                     assertEquals(3, rows.values().size());
@@ -244,7 +249,7 @@ class ValidationFunctionProviderTest {
                 MODEL Checks AT "https://example.org" VERSION "1" =
                   STRUCTURE Part = label: TEXT; END Part;
                   FUNCTION keep(items: BAG OF ANYSTRUCTURE): BAG OF ANYSTRUCTURE;
-                  FUNCTION valid(items: ANYSTRUCTURE): BOOLEAN;
+                  FUNCTION valid(items: BAG OF ANYSTRUCTURE): BOOLEAN;
                   TOPIC Data =
                     CLASS Item = parts: BAG OF Part; END Item;
                     VIEW Measured PROJECTION OF item~Item; =
@@ -256,7 +261,7 @@ class ValidationFunctionProviderTest {
                 """));
         registry.register("Checks.keep", "1", List.of(TypeKind.COLLECTION), TypeKind.COLLECTION, "example", "1",
                 (args, context, token) -> args.getFirst());
-        registry.register("Checks.valid", "1", List.of(TypeKind.STRUCTURE_VALUE), TypeKind.BOOLEAN, "example", "1",
+        registry.register("Checks.valid", "1", List.of(TypeKind.COLLECTION), TypeKind.BOOLEAN, "example", "1",
                 (args, context, token) -> {
                     var rows = assertInstanceOf(TransferValue.Repeated.class, args.getFirst());
                     assertEquals(CollectionKind.BAG, rows.kind());
@@ -278,7 +283,7 @@ class ValidationFunctionProviderTest {
                     INTERLIS 2.4;
                     MODEL Checks (en) AT "https://example.org/checks" VERSION "1" =
                       STRUCTURE Part = label: TEXT; END Part;
-                      FUNCTION check(rows: ANYSTRUCTURE): BOOLEAN;
+                      FUNCTION check(rows: BAG OF ANYSTRUCTURE): BOOLEAN;
                       TOPIC Data =
                         CLASS Item =
                           parts: %s OF Part;
@@ -287,7 +292,7 @@ class ValidationFunctionProviderTest {
                       END Data;
                     END Checks.
                     """.formatted(kind)));
-            registry.register("Checks.check", "1", List.of(TypeKind.STRUCTURE_VALUE), TypeKind.BOOLEAN, "example", "1",
+            registry.register("Checks.check", "1", List.of(TypeKind.COLLECTION), TypeKind.BOOLEAN, "example", "1",
                     (args, context, token) -> {
                         var rows = assertInstanceOf(TransferValue.Repeated.class, args.getFirst());
                         assertEquals(kind, rows.kind());

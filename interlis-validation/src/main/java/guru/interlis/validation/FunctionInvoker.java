@@ -8,10 +8,9 @@ import guru.interlis.model.LiteralKind;
 import guru.interlis.model.SymbolValueExpression;
 import guru.interlis.model.SymbolId;
 import guru.interlis.model.FunctionSymbol;
-import guru.interlis.model.PathExpression;
+import guru.interlis.model.CollectionType;
 import guru.interlis.model.TypeDescriptor;
 import guru.interlis.model.TypeId;
-import guru.interlis.model.internal.TypeCompatibility;
 import guru.interlis.model.SymbolRef;
 import guru.interlis.transfer.TransferGeometry;
 import guru.interlis.transfer.TransferValue;
@@ -29,7 +28,6 @@ final class FunctionInvoker {
     private final ValidationFunction implementation;
     private final TypeDescriptor[] formalTypes;
     private final TypeDescriptor resultType;
-    private final boolean[] sequences;
     private final boolean dataset;
 
     private final Object[] argumentKeys;
@@ -39,7 +37,7 @@ final class FunctionInvoker {
 
     record ConstantCall(SymbolId function, List<Object> arguments) { }
     private record Literal(LiteralKind kind, String spelling) { }
-    private record InputCheck(Object key, TypeId target, boolean sequence, boolean mandatory) { }
+    private record InputCheck(Object key, TypeId target, boolean mandatory) { }
 
     static FunctionInvoker bind(ValidationPlan plan, FunctionCallExpression call,
                                 Map<ExpressionId, FunctionInvoker> bound, Map<ConstantCall, Object> constants) {
@@ -59,17 +57,16 @@ final class FunctionInvoker {
         var graph = schema.semanticGraph();
         this.function = (FunctionSymbol) call.targetFunction().flatMap(graph::symbol).orElseThrow();
         this.canonical = plan.ref(binding.signature().id());
-        this.sequences = new boolean[call.children().size()];
-        this.formalTypes = new TypeDescriptor[sequences.length];
+        this.formalTypes = new TypeDescriptor[call.children().size()];
         this.resultType = plan.effectiveType(function.returnType()).orElseThrow();
         this.dataset = binding.implementation().requiresDataset();
-        argumentKeys = new Object[sequences.length];
-        checkKeys = new Object[sequences.length];
-        streamed = new SymbolRef[sequences.length];
+        argumentKeys = new Object[formalTypes.length];
+        checkKeys = new Object[formalTypes.length];
+        streamed = new SymbolRef[formalTypes.length];
         this.implementation = java.util.Objects.requireNonNull(binding.implementation().prepare(schema, call));
         boolean constant = dataset && binding.implementation().deterministic()
                 && !implementation.dependsOnCurrentRow() && call.argumentPaths().isEmpty();
-        for (int i = 0; i < sequences.length; i++) {
+        for (int i = 0; i < formalTypes.length; i++) {
             var argument = graph.expression(call.children().get(i)).orElseThrow();
             // Only literal, declaration and already proven constant function inputs are shareable.
             argumentKeys[i] = switch (argument) {
@@ -92,12 +89,8 @@ final class FunctionInvoker {
             };
             if (argumentKeys[i] == null) constant = false;
             formalTypes[i] = plan.effectiveType(function.parameters().get(i).typeId()).orElseThrow();
-            sequences[i] = TypeCompatibility.acceptsStructureSequence(
-                    plan.effectiveType(argument.typeId()).orElseThrow(),
-                    formalTypes[i], function.languageVersion(), argument instanceof PathExpression,
-                    id -> plan.effectiveType(id).orElseThrow());
             if (argumentKeys[i] != null && argument instanceof FunctionCallExpression) {
-                checkKeys[i] = new InputCheck(argumentKeys[i], formalTypes[i].id(), sequences[i],
+                checkKeys[i] = new InputCheck(argumentKeys[i], formalTypes[i].id(),
                         function.parameters().get(i).mandatory());
             }
         }
@@ -116,8 +109,8 @@ final class FunctionInvoker {
         return function;
     }
 
-    boolean sequence(int position) {
-        return sequences[position];
+    boolean collection(int position) {
+        return formalTypes[position] instanceof CollectionType;
     }
 
     boolean requiresRelations() { return implementation.requiresRelations(); }
@@ -134,8 +127,8 @@ final class FunctionInvoker {
             var formal = function.parameters().get(i);
             if (sets != null && sets[i] != null) {
                 if (streamed[i] != null) continue;
-                if (formalTypes[i].kind() != guru.interlis.model.TypeKind.OBJECT_SET
-                        || !(implementation instanceof ValidationFunction.WithObjectSets)) return Unsupported.INSTANCE;
+                // The compiled call already establishes that this ALL selection fits the formal.
+                if (!(implementation instanceof ValidationFunction.WithObjectSets)) return Unsupported.INSTANCE;
                 continue;
             }
             var argument = arguments.get(i);
@@ -161,15 +154,11 @@ final class FunctionInvoker {
                 continue;
             }
             // A checked LIST actual may supply a BAG parameter. Keep return checking exact.
-            if (type instanceof guru.interlis.model.CollectionType collection
+            if (type instanceof CollectionType collection
                     && collection.collectionKind() == guru.interlis.model.CollectionKind.BAG
                     && argument instanceof TransferValue.Repeated list && list.kind() == guru.interlis.model.CollectionKind.LIST)
                 argument = new TransferValue.Repeated(collection.collectionKind(), list.values());
-            boolean valid = sequences[i] && argument instanceof TransferValue.Repeated repeated
-                    ? repeated.values().stream().allMatch(item -> RuntimeTypeChecks.accepts(
-                            plan, type, true, item, frame.visit()))
-                    : RuntimeTypeChecks.accepts(plan, type, formal.mandatory(), argument, frame.visit());
-            if (!valid) {
+            if (!RuntimeTypeChecks.accepts(plan, type, formal.mandatory(), argument, frame.visit())) {
                 throw failure(canonical, "Function argument " + (i + 1) + " violates the bound signature", null);
             }
             if (state != null) state.checked.add(checkKeys[i]);

@@ -257,7 +257,13 @@ unterstützte Auswertung offen.
 
 `ValidationFunction.WithObjectSets` erhält über `evaluateSets` die
 `FunctionArguments` in Signaturreihenfolge. Eine Position enthält entweder
-eine gebundene Objektmenge oder einen Wert. Neben `ALL` kann auch
+eine gebundene Objektmenge oder einen Wert. Mit Compiler-SDK 0.25 bleibt
+`ALL` auch an einem deklarierten 2.4-Parameter `BAG OF ANYSTRUCTURE`
+eine solche Menge. Das erhält WHERE-Auswahl, Zeilenidentität und abgeleitete
+Attribute. Mehrwertige Rollenpfade und Sammlungsresultate liefern dem
+BAG-Parameter wiederholte Werte. Skalare Strukturparameter erhalten keine
+Sammlungen mehr. Die Java-Signaturen des Providers bleiben unverändert.
+Neben `ALL` kann auch
 das aktuelle Einzelobjekt `THIS` an einem Parameter `OBJECTS OF` eine
 Menge bilden. Dabei wird genau der ursprüngliche Kontext besucht. `forEachObject(index, visitor)`
 übergibt für jede Zeile einen synchron gültigen `FunctionContext`. Dessen

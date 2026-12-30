@@ -235,7 +235,7 @@ final class ExpressionEvaluator {
                 return objects.blocked().<EvaluationResult>map(blocked -> blocked)
                         .orElseGet(() -> StandardFunctions.count(objects.size().getAsLong()));
             }
-            if (result instanceof KnownObjects objects && supplied && invoker.sequence(args.size())) {
+            if (result instanceof KnownObjects objects && supplied && invoker.collection(args.size())) {
                 if (objects.blocked().isPresent()) return objects.blocked().orElseThrow();
                 var dataset = frame.dataset().orElseThrow().dataset();
                 var values = new ArrayList<TransferValue>();
